@@ -1,0 +1,27 @@
+# Kopieer dit bestand naar .dev.vars voor eigen lokale instellingen.
+SITE_URL="http://localhost:3000"
+PAID_ENABLED="false"
+INTRO_ENABLED="false"
+INTRO_BOOKING_URL=""
+# Willekeurige geheime tekenreeks van minstens 32 tekens bij kennismaken zonder boekingslink.
+LINK_SIGNING_SECRET=""
+
+# Gebruik een eigen geverifieerd domein voor daadwerkelijke verzending via Resend.
+RESEND_API_KEY=""
+MAIL_FROM=""
+MAIL_REPLY_TO=""
+CONTACT_EMAIL=""
+
+COMPANY_NAME=""
+COMPANY_ADDRESS=""
+COMPANY_KVK=""
+COMPANY_VAT=""
+PRIVACY_TEXT=""
+AGREEMENT_TERMS=""
+AGREEMENT_WITHDRAWAL=""
+AGREEMENT_VERSION=""
+
+# Het Access-teamdomein, de AUD-tag en de toegestane zakelijke accounts (kommagescheiden).
+ACCESS_TEAM_DOMAIN=""
+ACCESS_AUD=""
+ADMIN_EMAILS=""

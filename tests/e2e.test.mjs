@@ -1,0 +1,502 @@
+import assert from 'node:assert/strict';
+import { generateKeyPairSync, sign } from 'node:crypto';
+import { readdir, readFile } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
+import { convertV4MiniflareOptions, FormData, Miniflare, Response } from 'miniflare';
+import { unstable_splitSqlQuery } from 'wrangler';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const site = 'https://internscout.example';
+const accessIssuer = 'https://internscout-test.cloudflareaccess.com';
+const audience = 'internscout-acceptance-test';
+const adminEmail = 'beheer@example.test';
+const keyId = 'internscout-test-key';
+const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const jwk = { ...publicKey.export({ format: 'jwk' }), kid: keyId, alg: 'RS256', use: 'sig' };
+
+const bindings = {
+  SITE_URL: site,
+  PAID_ENABLED: 'true',
+  INTRO_ENABLED: 'true',
+  LINK_SIGNING_SECRET: 'internscout-fixture-only-secret-83db7dc5cbe6c82d',
+  COMPANY_NAME: 'InternScout Test',
+  COMPANY_ADDRESS: 'Testadres 1, 1000 AA Testplaats',
+  COMPANY_KVK: '00000000',
+  CONTACT_EMAIL: 'contact@example.test',
+  PRIVACY_TEXT: 'Privacytekst voor deze geautomatiseerde test.',
+  AGREEMENT_TERMS: 'Voorwaarden voor deze geautomatiseerde test.',
+  AGREEMENT_WITHDRAWAL: 'Bedenktijdtekst voor deze geautomatiseerde test.',
+  AGREEMENT_VERSION: 'test-1',
+  MAIL_FROM: 'InternScout <stage@example.test>',
+  RESEND_API_KEY: 're_test_fixture',
+  ACCESS_TEAM_DOMAIN: new URL(accessIssuer).hostname,
+  ACCESS_AUD: audience,
+  ADMIN_EMAILS: adminEmail,
+};
+
+function accessToken(changes = {}) {
+  const now = Math.floor(Date.now() / 1000);
+  const claims = {
+    iss: accessIssuer,
+    sub: 'internscout-test-admin',
+    aud: [audience],
+    iat: now,
+    exp: now + 600,
+    email: adminEmail,
+    ...changes,
+  };
+  const encoded = [
+    { alg: 'RS256', kid: keyId, typ: 'JWT' },
+    claims,
+  ].map((value) => Buffer.from(JSON.stringify(value)).toString('base64url')).join('.');
+  return `${encoded}.${sign('sha256', Buffer.from(encoded), privateKey).toString('base64url')}`;
+}
+
+async function setup(context, overrides = {}) {
+  const { outputFiles: [bundle] } = await build({
+    absWorkingDir: root,
+    entryPoints: ['src/index.ts'],
+    write: false,
+    bundle: true,
+    format: 'esm',
+    platform: 'neutral',
+    conditions: ['workerd', 'worker', 'browser'],
+    external: ['cloudflare:*', 'node:*'],
+  });
+
+  const emails = [];
+  const mailAttempts = [];
+  const failedRecipients = new Set();
+  const validAdminToken = accessToken();
+  const runtime = new Miniflare(convertV4MiniflareOptions({
+    name: 'internscout-e2e',
+    modules: true,
+    script: bundle.text,
+    compatibilityDate: '2025-11-18',
+    bindings: { ...bindings, ...overrides },
+    d1Databases: ['DB'],
+    r2Buckets: ['CVS'],
+    assets: {
+      directory: join(root, 'public'),
+      binding: 'ASSETS',
+      run_worker_first: true,
+      routerConfig: { has_user_worker: true },
+    },
+    unsafeTriggerHandlers: true,
+    logRequests: false,
+    outboundService: async (request) => {
+      if (request.url === `${accessIssuer}/cdn-cgi/access/certs`) {
+        return Response.json({ keys: [jwk], public_cert: { kid: keyId, cert: '' }, public_certs: [] });
+      }
+      if (request.url === 'https://api.resend.com/emails' && request.method === 'POST') {
+        assert.equal(request.headers.get('authorization'), 'Bearer re_test_fixture');
+        const mail = await request.json();
+        const key = request.headers.get('idempotency-key');
+        assert.ok(key, 'Each real mail call should carry an idempotency key');
+        const recipients = [mail.to].flat();
+        mailAttempts.push({ ...mail, recipients, key });
+        if (recipients.some((recipient) => failedRecipients.delete(recipient))) {
+          return Response.json({ message: 'Temporary test outage' }, { status: 503 });
+        }
+        if (!emails.some((entry) => entry.key === key)) emails.push({ ...mail, recipients, key });
+        return Response.json({ id: `test-${emails.length}` });
+      }
+      throw new Error(`The integration suite did not expect an outbound request to ${request.url}`);
+    },
+  }));
+  context.after(() => runtime.dispose());
+  const db = await runtime.getD1Database('DB');
+  const migrations = (await readdir(join(root, 'migrations'))).filter((file) => file.endsWith('.sql')).sort();
+  for (const migration of migrations) {
+    const sql = await readFile(join(root, 'migrations', migration), 'utf8');
+    await db.batch(unstable_splitSqlQuery(sql).map((statement) => db.prepare(statement)));
+  }
+
+  return {
+    runtime,
+    db,
+    bucket: await runtime.getR2Bucket('CVS'),
+    emails,
+    mailAttempts,
+    failedRecipients,
+    async cron() {
+      const { outcome } = await (await runtime.getWorker()).scheduled({ cron: '*/15 * * * *' });
+      assert.equal(outcome, 'ok');
+    },
+    async request(path, { method = 'GET', body, admin = false, token, origin = site, headers = {} } = {}) {
+      const requestHeaders = {
+        ...(method === 'POST' && origin ? { Origin: origin } : {}),
+        ...(admin || token ? { 'Cf-Access-Jwt-Assertion': token ?? validAdminToken } : {}),
+        ...headers,
+      };
+      let payload = body;
+      if (body instanceof FormData) {
+        const multipart = new Response(body);
+        requestHeaders['Content-Type'] = multipart.headers.get('Content-Type');
+        payload = new Uint8Array(await multipart.arrayBuffer());
+      } else if (body) {
+        payload = new URLSearchParams(body);
+      }
+      return runtime.dispatchFetch(new URL(path, site).href, {
+        method,
+        body: payload,
+        headers: requestHeaders,
+        redirect: 'manual',
+      });
+    },
+  };
+}
+
+async function expectStatus(response, expected) {
+  const body = await response.text();
+  const statuses = [expected].flat();
+  assert.ok(statuses.includes(response.status), `Expected HTTP ${statuses.join(' or ')} but got ${response.status} for ${response.url}: ${body.slice(0, 1000)}`);
+  return body;
+}
+
+function htmlValue(value) {
+  return value.replace(/&(?:amp|quot|apos|lt|gt|#39);/g, (entity) => ({
+    '&amp;': '&', '&quot;': '"', '&apos;': "'", '&#39;': "'", '&lt;': '<', '&gt;': '>',
+  })[entity]);
+}
+
+function attr(tag, name) {
+  const value = tag.match(new RegExp(`(?:^|\\s)${name}=(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i'));
+  return value ? htmlValue(value[1] ?? value[2] ?? value[3]) : undefined;
+}
+
+function hiddenFields(html) {
+  return Object.fromEntries([...html.matchAll(/<input\b[^>]*>/gi)]
+    .flatMap(([tag]) => attr(tag, 'type')?.toLowerCase() === 'hidden' && attr(tag, 'name')
+      ? [[attr(tag, 'name'), attr(tag, 'value') ?? '']]
+      : []));
+}
+
+function matchingForm(html, required) {
+  const forms = [...html.matchAll(/<form\b[^>]*>[\s\S]*?<\/form>/gi)];
+  for (const [markup] of forms) {
+    const hidden = hiddenFields(markup);
+    if (Object.entries(required).every(([name, value]) => hidden[name] === value)) return hidden;
+  }
+  assert.fail(`Missing form matching ${JSON.stringify(required)}. The page contained: ${JSON.stringify(forms.map(([markup]) => hiddenFields(markup)))}`);
+}
+
+function linkedPath(mails, pattern, recipient) {
+  for (const message of [...mails].reverse()) {
+    if (recipient && !message.recipients.includes(recipient)) continue;
+    const match = [message.text, message.html].filter(Boolean).join('\n').match(pattern);
+    if (match) return new URL(htmlValue(match[0]), site).pathname;
+  }
+  assert.fail(`No email contained a link matching ${pattern}`);
+}
+
+function fixturePdf() {
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>',
+  ];
+  let pdf = '%PDF-1.4\n';
+  const offsets = [0];
+  for (const [index, object] of objects.entries()) {
+    offsets.push(pdf.length);
+    pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
+  }
+  const xref = pdf.length;
+  pdf += `xref\n0 4\n0000000000 65535 f \n${offsets.slice(1).map((offset) => `${String(offset).padStart(10, '0')} 00000 n \n`).join('')}`;
+  return `${pdf}trailer\n<< /Size 4 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+}
+
+function intakeBody(hidden, values = {}, pdf = fixturePdf()) {
+  const form = new FormData();
+  const fields = {
+    ...hidden,
+    name: 'Student Test',
+    email: 'student@example.test',
+    study_program: 'Informatica',
+    institution: 'Universiteit Test',
+    level: 'wo',
+    linkedin_url: 'https://www.linkedin.com/in/student-test',
+    placement_type: 'masterthesis',
+    subject: 'Data en toegankelijkheid',
+    start_period: '2027-02',
+    duration: '6 maanden',
+    region: 'Amsterdam',
+    transport: 'ov',
+    max_travel_minutes: '45',
+    education_requirements: 'Een begeleider met onderzoekservaring',
+    current_applications: 'Een lopende aanvraag bij een zelfstandig gevonden organisatie',
+    motivation: 'Ik wil werken aan betrouwbare, toegankelijke dataproducten.',
+    ...values,
+  };
+  for (const [name, value] of Object.entries(fields)) form.set(name, value);
+  form.set('cv', new Blob([pdf], { type: 'application/pdf' }), 'student-test.pdf');
+  return form;
+}
+
+function dateAfter(days) {
+  return new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+}
+
+async function application(runtime, options = {}) {
+  const signupPage = await expectStatus(await runtime.request('/aanmelden'), 200);
+  const fields = hiddenFields(signupPage);
+  assert.match(fields.submission_id, /^[0-9a-f-]{36}$/i);
+  const submit = (values, pdf) => runtime.request('/aanmelden', {
+    method: 'POST',
+    headers: { Accept: 'application/json' },
+    body: intakeBody(fields, { ...options, ...values }, pdf),
+  });
+  const result = await expectStatus(await submit(), [200, 201]);
+  const email = options.email ?? 'student@example.test';
+  const stored = await runtime.db.prepare('SELECT * FROM applications WHERE email = ?').bind(email).first();
+  assert.ok(stored?.stored_at, `Application was not fully saved: ${result}`);
+  return { stored, submit };
+}
+
+async function adminForm(runtime, applicationId, intent, extras = {}) {
+  const html = await expectStatus(await runtime.request('/beheer', { admin: true }), 200);
+  return matchingForm(html, { applicationId, intent, ...extras });
+}
+
+async function adminPost(runtime, form, fields = {}, expected = [200, 302, 303]) {
+  const response = await runtime.request('/beheer', { admin: true, method: 'POST', body: { ...form, ...fields } });
+  return expectStatus(response, expected);
+}
+
+async function totals(runtime, agreementId, expected) {
+  const balance = await runtime.db.prepare('SELECT * FROM agreement_balances WHERE agreement_id = ?').bind(agreementId).first();
+  const actual = Object.fromEntries(Object.keys(expected).map((field) => [field, balance?.[field]]));
+  assert.deepEqual(actual, expected);
+}
+
+test('intake validates the PDF, retains the same submission, retries mail, and works with paid orders disabled', async (context) => {
+  const runtime = await setup(context, { PAID_ENABLED: 'false' });
+  const signupPage = await expectStatus(await runtime.request('/aanmelden'), 200);
+  const hidden = hiddenFields(signupPage);
+  const email = 'mail-retry@example.test';
+  const submit = (values, pdf, origin) => runtime.request('/aanmelden', {
+    method: 'POST',
+    origin,
+    headers: { Accept: 'application/json' },
+    body: intakeBody(hidden, { email, ...values }, pdf),
+  });
+
+  await expectStatus(await submit({}, 'Dit is geen PDF, ook met de juiste extensie.'), [400, 422]);
+  await expectStatus(await submit({ placement_type: 'traineeship' }), [400, 422]);
+  await expectStatus(await submit({}, fixturePdf(), 'https://extern.example'), [400, 403]);
+  assert.equal(await runtime.db.prepare('SELECT COUNT(*) AS count FROM applications').first('count'), 0);
+  assert.deepEqual((await runtime.bucket.list()).objects, []);
+  assert.equal(runtime.mailAttempts.length, 0);
+
+  runtime.failedRecipients.add(email);
+  const initialReceipt = await expectStatus(await submit(), [200, 201, 202]);
+  const [stored] = (await runtime.db.prepare('SELECT * FROM applications').all()).results;
+  assert.ok(stored.stored_at, `Savings were not reported correctly: ${initialReceipt}`);
+  assert.equal(stored.email_sent_at, null, 'A failed provider call is not a successful mail delivery');
+  assert.equal(runtime.mailAttempts.length, 1);
+  assert.equal(runtime.emails.length, 0);
+
+  await expectStatus(await submit(), [200, 201, 202]);
+  await runtime.db.prepare('UPDATE applications SET email_next_attempt_at = ? WHERE id = ?')
+    .bind('2020-01-01T00:00:00.000Z', stored.id).run();
+  await runtime.cron();
+  await runtime.cron();
+  assert.equal(await runtime.db.prepare('SELECT COUNT(*) AS count FROM applications').first('count'), 1);
+  assert.equal((await runtime.bucket.list()).objects.length, 1);
+  assert.equal(runtime.emails.length, 1);
+  assert.equal(runtime.mailAttempts.length, 2);
+  assert.equal(runtime.mailAttempts[0].key, runtime.mailAttempts[1].key);
+
+  const intro = linkedPath(runtime.emails, /https:\/\/internscout\.example\/aanmelden\/kennismaken\/[A-Za-z0-9_.-]+/, email);
+  const introPage = await expectStatus(await runtime.request(intro), 200);
+  assert.match(introPage, /Vraag een kennismaking aan/i);
+  assert.equal(await runtime.db.prepare('SELECT introduction_requested_at FROM applications WHERE id = ?').bind(stored.id).first('introduction_requested_at'), null);
+  const introForm = hiddenFields(introPage);
+  await expectStatus(await runtime.request(intro, { method: 'POST', body: introForm }), [200, 302, 303]);
+  const admin = await expectStatus(await runtime.request('/beheer', { admin: true }), 200);
+  assert.match(admin, /Kennismaking gevraagd/);
+  assert.match(admin, /betaalde opdrachtflow is uitgeschakeld/i);
+  assert.doesNotMatch(admin, /Mail de opdrachtbevestiging/);
+  assert.equal(await runtime.db.prepare('SELECT COUNT(*) AS count FROM agreements').first('count'), 0);
+});
+
+test('authenticated intake-to-agreement workflow, safe follow-up, and capped billing', async (context) => {
+  const runtime = await setup(context);
+  const { stored, submit } = await application(runtime);
+  const email = stored.email;
+  const applicationId = stored.id;
+  assert.equal((await runtime.bucket.list()).objects.length, 1);
+  assert.match(runtime.emails[0].text, /InternScout/);
+  await expectStatus(await submit(), [200, 201, 202]);
+  assert.equal(runtime.emails.length, 1, 'A duplicate registration cannot resend confirmation');
+  assert.equal(await runtime.db.prepare('SELECT COUNT(*) AS count FROM applications').first('count'), 1);
+
+  const rejected = [401, 403, 404];
+  await expectStatus(await runtime.request('/beheer'), rejected);
+  await expectStatus(await runtime.request('/beheer', { headers: { 'Cf-Access-Authenticated-User-Email': adminEmail } }), rejected);
+  await expectStatus(await runtime.request('/beheer', { token: accessToken({ email: 'outsider@example.test' }) }), rejected);
+  await expectStatus(await runtime.request('/beheer', { token: accessToken({ aud: ['another-application'] }) }), rejected);
+  await expectStatus(await runtime.request('/beheer', { token: accessToken({ exp: Math.floor(Date.now() / 1000) - 30 }) }), rejected);
+  const admin = await expectStatus(await runtime.request('/beheer', { admin: true }), 200);
+  assert.match(admin, /Data en toegankelijkheid/);
+  assert.match(admin, /Download cv/);
+
+  const cvPath = `/beheer/cv/${applicationId}`;
+  await expectStatus(await runtime.request(cvPath), rejected);
+  const cv = await runtime.request(cvPath, { admin: true });
+  assert.equal(cv.headers.get('content-type'), 'application/pdf');
+  assert.match(cv.headers.get('cache-control') ?? '', /no-store/i);
+  assert.match(cv.headers.get('content-disposition') ?? '', /attachment/i);
+  assert.equal(await expectStatus(cv, 200), fixturePdf());
+  const home = await expectStatus(await runtime.request('/'), 200);
+  assert.ok(!home.includes(email) && !home.includes(stored.name) && !home.includes(stored.cv_key));
+  const asset = await runtime.request('/site.css');
+  assert.match(asset.headers.get('content-type') ?? '', /text\/css/);
+  await expectStatus(asset, 200);
+
+  const agreementForm = await adminForm(runtime, applicationId, 'agreement');
+  const agreementFields = { startDate: dateAfter(-2), endDate: dateAfter(60), profile: 'WO-thesis, data-ethiek en toegankelijkheid in Amsterdam.' };
+  await adminPost(runtime, agreementForm, agreementFields);
+  await adminPost(runtime, agreementForm, agreementFields);
+  const offerPattern = /https:\/\/internscout\.example\/opdracht\/[A-Za-z0-9_-]+/;
+  const firstOffer = linkedPath(runtime.emails, offerPattern, email);
+  const original = await runtime.db.prepare('SELECT * FROM agreements WHERE application_id = ?').bind(applicationId).first();
+  assert.equal(original.consented_at, null);
+  assert.equal(runtime.emails.filter((mail) => offerPattern.test(mail.text)).length, 1);
+  await expectStatus(await runtime.request(`/opdracht/${'x'.repeat(43)}`), [404, 410]);
+  await runtime.db.prepare('UPDATE agreements SET token_expires_at = ? WHERE id = ?').bind('2020-01-01T00:00:00.000Z', original.id).run();
+  await expectStatus(await runtime.request(firstOffer), [404, 410]);
+  await runtime.db.prepare('UPDATE agreements SET token_expires_at = ? WHERE id = ?').bind(original.token_expires_at, original.id).run();
+
+  const firstAgreementPage = await expectStatus(await runtime.request(firstOffer), 200);
+  const changeForm = matchingForm(firstAgreementPage, { intent: 'change' });
+  const changeNote = 'Graag ook onderzoeksteams in Utrecht meenemen.';
+  await expectStatus(await runtime.request(firstOffer, { method: 'POST', body: { ...changeForm, changeNote } }), [200, 302, 303]);
+  const review = await expectStatus(await runtime.request('/beheer', { admin: true }), 200);
+  assert.ok(review.includes(changeNote));
+
+  const replacement = await adminForm(runtime, applicationId, 'agreement');
+  const profile = 'WO-thesis rond datatoegankelijkheid, in Amsterdam of Utrecht.';
+  await adminPost(runtime, replacement, { ...agreementFields, profile });
+  const agreementPath = linkedPath(runtime.emails, offerPattern, email);
+  assert.notEqual(agreementPath, firstOffer);
+  await expectStatus(await runtime.request(firstOffer), [404, 410]);
+  const response = await runtime.request(agreementPath);
+  assert.match(response.headers.get('cache-control') ?? '', /no-store/);
+  assert.equal(response.headers.get('referrer-policy'), 'no-referrer');
+  const agreementPage = await expectStatus(response, 200);
+  assert.ok(agreementPage.includes(profile));
+  assert.match(agreementPage, /Opdracht geven met betalingsverplichting/);
+  assert.match(agreementPage, /€50/);
+  assert.doesNotMatch(agreementPage, /<input[^>]*name="earlyStart"[^>]*\bchecked\b/);
+  const consent = { ...matchingForm(agreementPage, { intent: 'accept' }), earlyStart: 'on' };
+  const agreementId = replacement.mutationId;
+
+  await expectStatus(await runtime.request(agreementPath, { method: 'POST', origin: 'https://extern.example', body: consent }), [400, 403]);
+  assert.equal(await runtime.db.prepare('SELECT consented_at FROM agreements WHERE id = ?').bind(agreementId).first('consented_at'), null);
+  await Promise.all([1, 2].map(async () => {
+    await expectStatus(await runtime.request(agreementPath, { method: 'POST', body: consent }), [200, 302, 303]);
+  }));
+  const accepted = await runtime.db.prepare('SELECT * FROM agreements WHERE id = ?').bind(agreementId).first();
+  assert.ok(accepted.consented_at);
+  assert.equal(accepted.start_during_cooling_off, 1);
+  await assert.rejects(() => runtime.db.prepare('UPDATE agreements SET snapshot = ? WHERE id = ?').bind('{}', agreementId).run(), /immutable/i);
+  const confirmation = runtime.emails.filter((mail) => mail.subject.includes('Kopie van je zoekopdracht'));
+  assert.equal(confirmation.length, 1);
+  assert.ok(confirmation[0].text.includes(profile));
+  assert.match(confirmation[0].text, /test-1/);
+  assert.match(confirmation[0].text, /Akkoord gegeven op/);
+  assert.match(confirmation[0].text, /€50/);
+  assert.match(confirmation[0].text, /Bedenktijdtekst/);
+  await totals(runtime, agreementId, { due_cents: 0, invoiced_cents: 0, paid_cents: 0 });
+
+  const addPlace = async (label, source = 'internscout') => {
+    const form = await adminForm(runtime, applicationId, 'place');
+    await adminPost(runtime, form, { team: `Team ${label}`, title: `Stage ${label}`, source });
+    return form.mutationId;
+  };
+  const addInterview = async (placeId, day = -1) => {
+    const form = await adminForm(runtime, applicationId, 'conversation', { placeId });
+    await adminPost(runtime, form, { scheduledAt: `${dateAfter(day)}T13:00` });
+    return form.mutationId;
+  };
+  const correct = async (conversationId, status, day = -1) => {
+    const form = await adminForm(runtime, applicationId, 'correct-conversation', { conversationId });
+    await adminPost(runtime, form, { status, ...(status === 'scheduled' ? { scheduledAt: `${dateAfter(day)}T14:00` } : {}) });
+  };
+  const interviewStatus = (id) => runtime.db.prepare('SELECT status FROM interviews WHERE id = ?').bind(id).first('status');
+  const interviewPattern = /https:\/\/internscout\.example\/gesprek\/[A-Za-z0-9_-]+/;
+  const firstPlace = await addPlace('A');
+  const interview = await addInterview(firstPlace);
+  await runtime.cron();
+  const initialFollowup = linkedPath(runtime.emails, interviewPattern, email);
+  const sentCount = runtime.emails.length;
+  await runtime.cron();
+  assert.equal(runtime.emails.length, sentCount, 'One scheduled conversation must have just one initial follow-up');
+  const initialPage = await expectStatus(await runtime.request(`${initialFollowup}?status=held`), 200);
+  assert.match(initialPage, /Team A/);
+  assert.equal(await interviewStatus(interview), 'scheduled', 'A scanner visiting GET cannot confirm anything');
+  await totals(runtime, agreementId, { due_cents: 0 });
+
+  const followup = hiddenFields(initialPage);
+  await expectStatus(await runtime.request(initialFollowup, { method: 'POST', body: { ...followup, status: 'rescheduled' } }), [200, 302, 303]);
+  await expectStatus(await runtime.request(initialFollowup, { method: 'POST', body: { ...followup, status: 'held' } }), [200, 302, 303, 400, 404, 409]);
+  assert.equal(await interviewStatus(interview), 'rescheduled');
+  await totals(runtime, agreementId, { due_cents: 0 });
+
+  await correct(interview, 'scheduled');
+  await runtime.cron();
+  const rescheduledFollowup = linkedPath(runtime.emails, interviewPattern, email);
+  assert.notEqual(rescheduledFollowup, initialFollowup);
+  const rescheduledPage = await expectStatus(await runtime.request(rescheduledFollowup), 200);
+  const held = { ...hiddenFields(rescheduledPage), status: 'held' };
+  await Promise.all([1, 2].map(async () => {
+    await expectStatus(await runtime.request(rescheduledFollowup, { method: 'POST', body: held }), [200, 302, 303]);
+  }));
+  assert.equal(await interviewStatus(interview), 'held');
+  await totals(runtime, agreementId, { due_cents: 500 });
+
+  const secondRound = await addInterview(firstPlace);
+  await correct(secondRound, 'held');
+  await totals(runtime, agreementId, { due_cents: 500 });
+  await correct(interview, 'cancelled');
+  await totals(runtime, agreementId, { due_cents: 500 });
+
+  await correct(await addInterview(await addPlace('Zelf', 'self')), 'held');
+  await correct(await addInterview(await addPlace('Gemeld', 'disclosed')), 'held');
+  await totals(runtime, agreementId, { due_cents: 500 });
+
+  const secondPlace = await addPlace('B');
+  await correct(await addInterview(secondPlace), 'held');
+  await correct(await addInterview(await addPlace('C')), 'held');
+  await totals(runtime, agreementId, { due_cents: 1500 });
+  const payment = await adminForm(runtime, applicationId, 'payment');
+  await adminPost(runtime, payment, { invoiced: '15', paid: '5' });
+  await totals(runtime, agreementId, {
+    due_cents: 1500, invoiced_cents: 1500, paid_cents: 500, outstanding_cents: 1000, to_invoice_cents: 0,
+  });
+
+  const placement = await adminForm(runtime, applicationId, 'placement', { placeId: secondPlace });
+  await adminPost(runtime, placement, {}, [400, 422]);
+  await totals(runtime, agreementId, { due_cents: 1500 });
+  await adminPost(runtime, placement, { schoolApproved: 'on' });
+  await adminPost(runtime, placement, { schoolApproved: 'on' });
+  await totals(runtime, agreementId, {
+    due_cents: 5000, invoiced_cents: 1500, paid_cents: 500, outstanding_cents: 4500, to_invoice_cents: 3500,
+  });
+
+  await adminPost(runtime, await adminForm(runtime, applicationId, 'placement', { placeId: secondPlace }), {});
+  await totals(runtime, agreementId, { due_cents: 1500 });
+  for (let index = 4; index <= 11; index++) {
+    await correct(await addInterview(await addPlace(String(index))), 'held');
+  }
+  await totals(runtime, agreementId, { due_cents: 5000 });
+  await adminPost(runtime, await adminForm(runtime, applicationId, 'payment'), { invoiced: '51', paid: '5' }, [400, 422]);
+  await totals(runtime, agreementId, { due_cents: 5000, invoiced_cents: 1500, paid_cents: 500 });
+  await adminPost(runtime, await adminForm(runtime, applicationId, 'placement', { placeId: secondPlace }), { schoolApproved: 'on' });
+  await totals(runtime, agreementId, { due_cents: 5000 });
+});

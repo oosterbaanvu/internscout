@@ -1,0 +1,38 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "internscout",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-11-18",
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "internscout",
+      // Vervang dit voorbeeld-ID bij het inrichten van productie.
+      "database_id": "00000000-0000-0000-0000-000000000001",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "CVS",
+      "bucket_name": "internscout-cvs"
+    }
+  ],
+  "triggers": {
+    "crons": ["*/15 * * * *"]
+  },
+  "observability": {
+    "enabled": false
+  },
+  "vars": {
+    "PAID_ENABLED": "false",
+    "INTRO_ENABLED": "false"
+  }
+}
