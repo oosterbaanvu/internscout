@@ -44,9 +44,9 @@ Gebruik voor openbare productie-instellingen `vars` in `wrangler.jsonc` of behou
 
 De betaalde zoekopdracht staat standaard uit (`PAID_ENABLED=false`). Vrijblijvende aanvragen werken onafhankelijk. Laat de consumententeksten beoordelen, vul `AGREEMENT_TERMS` (waaronder hoe de student stopt), `AGREEMENT_WITHDRAWAL` en `AGREEMENT_VERSION` in en zet daarna `PAID_ENABLED=true` om persoonlijke opdrachten te kunnen versturen. Gebruik een nieuwe versie bij een inhoudelijke wijziging. De persoonlijke uitnodiging bevat de afgesproken criteria en voorwaarden. Het akkoord bewaart de exacte aanvaarde tekst en het acceptatietijdstip.
 
-De aanmeldmail bevat de werkwijze en volledige prijsuitleg. Voor nieuwe opdrachten kost ieder gevoerd sollicitatiegesprek dat InternScout regelde €5. Bij een aangenomen stage via InternScout komt het totaal op €50 zodra eventuele vereiste opleidingsgoedkeuring rond is. Eerder gefactureerde gesprekskosten tellen mee. Het beheer houdt verschuldigd, gefactureerd en betaald apart. Facturen en betaalverzoeken worden handmatig verstuurd.
+De aanmeldmail bevat de werkwijze en volledige prijsuitleg. Voor nieuwe opdrachten betaal je één keer €5 per bedrijf, na het eerste gevoerde sollicitatiegesprek dat InternScout regelde. Kies in beheer dezelfde bedrijfsnaam voor iedere plek bij hetzelfde bedrijf. Bij een aangenomen stage via InternScout komt het totaal op €50 zodra eventuele vereiste opleidingsgoedkeuring rond is. Eerder gefactureerde gesprekskosten tellen mee. Het beheer houdt verschuldigd, gefactureerd en betaald apart. Facturen en betaalverzoeken worden handmatig verstuurd.
 
-Migratie `0005_interview_pricing.sql` bewaart de eerdere prijsafspraak voor bestaande opdrachten. De eerdere uitnodigings- en Stripe-registraties blijven als gegevens in D1 staan. Rond eventueel lopende eerdere betaalafspraken af op basis van het oorspronkelijke akkoord.
+Migratie `0007_company_pricing.sql` bewaart de eerdere prijsafspraak voor bestaande opdrachten. De eerdere uitnodigings- en Stripe-registraties blijven als gegevens in D1 staan. Rond eventueel lopende eerdere betaalafspraken af op basis van het oorspronkelijke akkoord.
 
 ## Teams-kennismaking
 

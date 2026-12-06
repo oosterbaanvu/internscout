@@ -37,6 +37,7 @@ interface ConversationPage extends Messages {
   place: string;
   date: string;
   status: ConversationStatus;
+  chargePerCompany: boolean;
   chargePerInterview: boolean;
   selected?: Exclude<ConversationStatus, 'scheduled'>;
 }
@@ -51,6 +52,7 @@ export interface AdminConversation {
 
 export interface AdminPlace {
   id: string;
+  company?: string;
   team: string;
   title: string;
   source: 'internscout' | 'self' | 'disclosed';
@@ -232,7 +234,9 @@ export function conversationPage(props: ConversationPage): string {
           <input type="radio" name="status" value="${value}"${props.selected === value ? ' checked' : ''} required> <span>${label}</span>
         </label>`).join('')}
       </fieldset>
-      <p class="helper">${props.chargePerInterview
+      <p class="helper">${props.chargePerCompany
+        ? 'Je betaalt één keer €5 per bedrijf, na je eerste gevoerde gesprek daar. Een vervolggesprek bij hetzelfde bedrijf kost niets extra.'
+        : props.chargePerInterview
         ? 'Voor een gevoerd sollicitatiegesprek dat wij voor je regelen betaal je €5, tot het maximum van €50 voor je traject.'
         : 'Voor een eerste gevoerd sollicitatiegesprek over een door ons aangedragen plek betaal je €5, tot het maximum van €50 voor je zoekopdracht.'} Een verplaatst of afgezegd gesprek kost niets.</p>
       <button type="submit" class="button">Bevestig mijn antwoord</button>
@@ -306,7 +310,7 @@ function conversationAdmin(item: AdminApplication, conversation: AdminConversati
 function placeAdmin(item: AdminApplication, place: AdminPlace, csrf: string): string {
   return `<article class="workflow-place">
     <h3>${escapeHtml(place.title)}</h3>
-    <p>${escapeHtml(place.team)} · ${sourceLabels[place.source]}</p>
+    <p>${place.company && place.company !== place.team ? `${escapeHtml(place.company)} · ` : ""}${escapeHtml(place.team)} · ${sourceLabels[place.source]}</p>
     ${place.placed ? '<p class="notice">Plaatsing met opleidingsgoedkeuring bevestigd.</p>' : ''}
     ${place.conversations.map((conversation) => conversationAdmin(item, conversation, csrf)).join('')}
     <details class="workflow-disclosure">
@@ -331,6 +335,8 @@ function placeAdmin(item: AdminApplication, place: AdminPlace, csrf: string): st
 }
 
 function placesAdmin(item: AdminApplication, csrf: string): string {
+  const companies = [...new Set(item.places.flatMap(place => place.company ? [place.company] : []))];
+  const companyList = `bedrijven-${escapeHtml(item.id)}`;
   return `<section class="workflow-section" aria-labelledby="plekken-${escapeHtml(item.id)}">
     <h2 id="plekken-${escapeHtml(item.id)}">Plekken en gesprekken</h2>
     ${item.places.length ? item.places.map((place) => placeAdmin(item, place, csrf)).join('') : '<p>Er zijn nog geen plekken geregistreerd.</p>'}
@@ -339,9 +345,12 @@ function placesAdmin(item: AdminApplication, csrf: string): string {
       <form class="workflow-form" method="post" action="/beheer">
         ${adminFields(csrf, item.id, 'place')}
         <div class="workflow-columns">
-          <label class="field">Bedrijf of team <input name="team" required maxlength="140"></label>
+          <label class="field">Bedrijf <input name="company" required maxlength="160" list="${companyList}"></label>
+          <datalist id="${companyList}">${companies.map(company => `<option value="${escapeHtml(company)}"></option>`).join('')}</datalist>
+          <label class="field">Team (optioneel) <input name="team" maxlength="160"></label>
           <label class="field">Naam van de plek <input name="title" required maxlength="160"></label>
         </div>
+        <p class="helper">Kies bij hetzelfde bedrijf dezelfde naam, ook als het team verschilt.</p>
         <label class="field">Herkomst <select name="source" required>
           ${Object.entries(sourceLabels).map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}
         </select></label>

@@ -65,6 +65,7 @@ interface Agreement {
   superseded_at: string | null;
   offer_sent_at: string | null;
   charge_unit: 'opportunity' | 'interview';
+  charge_per_company: number;
   offer_failed_at: string | null;
   receipt_sent_at: string | null;
   receipt_failed_at: string | null;
@@ -87,6 +88,7 @@ interface Interview {
   team: string;
   email: string;
   charge_unit: 'opportunity' | 'interview';
+  charge_per_company: number;
 }
 
 interface MailRow {
@@ -150,7 +152,7 @@ function agreementConfiguration(env: Env): Omit<Snapshot, 'profile'> | null {
       ...COMPANY_VAT?.trim() ? [{ label: 'Btw-identificatienummer', value: COMPANY_VAT }] : [],
     ],
     terms: AGREEMENT_TERMS, withdrawal: AGREEMENT_WITHDRAWAL, privacy: PRIVACY_TEXT,
-    version: `gesprekken-1 / ${AGREEMENT_VERSION}`, priceTerms: PRICE_TERMS, work: WORK_TERMS,
+    version: `bedrijven-1 / ${AGREEMENT_VERSION}`, priceTerms: PRICE_TERMS, work: WORK_TERMS,
   };
 }
 
@@ -292,8 +294,8 @@ async function offerAgreement(env: Env, app: Applicant, form: FormData): Promise
     env.DB.prepare(`UPDATE workflow_mail SET cancelled_at = ?, recipient = NULL, body = NULL
       WHERE kind = 'offer' AND sent_at IS NULL AND agreement_id IN (${old}) ${createGuard}`).bind(now, app.id, id, id),
     env.DB.prepare(`UPDATE agreements SET superseded_at = ? WHERE id IN (${old}) ${createGuard}`).bind(now, app.id, id, id),
-    env.DB.prepare(`INSERT INTO agreements (id, application_id, token_hash, token_expires_at, created_at, start_date, end_date, profile, snapshot, charge_unit)
-      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, 'interview' WHERE NOT EXISTS (SELECT 1 FROM agreements WHERE application_id = ? AND superseded_at IS NULL)
+    env.DB.prepare(`INSERT INTO agreements (id, application_id, token_hash, token_expires_at, created_at, start_date, end_date, profile, snapshot, charge_per_company)
+      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, 1 WHERE NOT EXISTS (SELECT 1 FROM agreements WHERE application_id = ? AND superseded_at IS NULL)
       ON CONFLICT(id) DO NOTHING`).bind(id, app.id, hash, expires, now, start, end, profile, JSON.stringify(snapshot), app.id),
     env.DB.prepare(`INSERT INTO workflow_mail (id, kind, agreement_id, recipient, subject, body, created_at, next_attempt_at)
       SELECT ?, 'offer', ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM agreements WHERE id = ? AND token_hash = ?)
@@ -418,7 +420,10 @@ async function handleAgreement(request: Request, env: Env, token: string): Promi
   }), error ? 400 : 200);
 }
 
-const interviewSelection = `SELECT interviews.*, opportunities.agreement_id, opportunities.team, opportunities.title, agreements.charge_unit,
+const interviewSelection = `SELECT interviews.*, opportunities.agreement_id, opportunities.title,
+  CASE WHEN opportunities.company IS NOT NULL AND opportunities.company <> opportunities.team
+    THEN opportunities.company || ' · ' || opportunities.team ELSE opportunities.team END AS team,
+  agreements.charge_unit, agreements.charge_per_company,
   applications.email FROM interviews JOIN opportunities ON opportunities.id = interviews.opportunity_id
   JOIN agreements ON agreements.id = opportunities.agreement_id
   JOIN applications ON applications.id = agreements.application_id`;
@@ -466,11 +471,13 @@ async function handleConversation(request: Request, env: Env, token: string): Pr
   }
   return privatePage(env, 'Gespreksbevestiging', conversationPage({
     action: `/gesprek/${token}`, csrf, team: interview.team, place: interview.title, date: interview.scheduled_at,
-    status: interview.status, chargePerInterview: interview.charge_unit === 'interview', selected, notice, error,
+    status: interview.status, chargePerCompany: Boolean(interview.charge_per_company),
+    chargePerInterview: interview.charge_unit === 'interview', selected, notice, error,
   }), error ? 400 : 200);
 }
 
 interface OpportunityRow {
+  company: string | null;
   id: string;
   agreement_id: string;
   team: string;
@@ -535,7 +542,7 @@ async function getAdminApplications(env: Env): Promise<AdminApplication[]> {
   const places = new Map<string, AdminPlace[]>();
   for (const opportunity of opportunities.results as unknown as OpportunityRow[]) {
     const listings = places.get(opportunity.agreement_id) || [];
-    listings.push({ id: opportunity.id, team: opportunity.team, title: opportunity.title, source: opportunity.source,
+    listings.push({ id: opportunity.id, team: opportunity.team, company: opportunity.company ?? undefined, title: opportunity.title, source: opportunity.source,
       placed: Boolean(opportunity.placed), conversations: conversations.get(opportunity.id) || [] });
     places.set(opportunity.agreement_id, listings);
   }
@@ -568,15 +575,18 @@ function startAllowedAt(agreement: Agreement): string {
 
 async function registerPlace(env: Env, agreement: Agreement, form: FormData): Promise<string> {
   const id = mutationId(form);
-  const team = field(form, 'team', 160);
+  const company = field(form, 'company', 160, !agreement.charge_per_company);
+  const team = field(form, 'team', 160, Boolean(company)) || company;
+  const companyKey = company.normalize('NFKC').toLocaleLowerCase('nl-NL').replace(/\s+/g, ' ').trim();
   const title = field(form, 'title', 200);
   const source = form.get('source');
   if (source !== 'internscout' && source !== 'self' && source !== 'disclosed') throw new WorkflowError('Kies hoe deze plek is gevonden.');
   if (source === 'internscout' && nowIso() < startAllowedAt(agreement)) {
     throw new WorkflowError('Deze zoekopdracht mag nog niet starten. Controleer de afgesproken zoekperiode en de bedenktijd.');
   }
-  await env.DB.prepare(`INSERT INTO opportunities (id, agreement_id, team, title, source, created_at)
-    VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`).bind(id, agreement.id, team, title, source, nowIso()).run();
+  await env.DB.prepare(`INSERT INTO opportunities (id, agreement_id, team, title, source, created_at, company, company_key)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`).bind(id, agreement.id, team, title, source, nowIso(),
+      company || null, companyKey || null).run();
   return 'De plek is opgeslagen.';
 }
 

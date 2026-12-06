@@ -25,12 +25,12 @@ export function home(env: Env) {
           <h2 id="tarieven">Wat kost het?</h2>
           <dl>
             <div class="hero-price"><dt>€0</dt><dd>Aanmelden en zoeken</dd></div>
-            <div class="hero-price"><dt>€5</dt><dd>Per gevoerd sollicitatiegesprek dat wij regelen</dd></div>
+            <div class="hero-price"><dt>€5</dt><dd>Eén keer per bedrijf, na je eerste gevoerde gesprek daar</dd></div>
             <div class="hero-price"><dt>€50</dt><dd class="hero-price-total">
               <span>Totaal bij een stage via ons, inclusief gesprekskosten</span>
               <details class="price-example" data-price-example>
                 <summary aria-label="Rekenvoorbeeld bij €50"><span aria-hidden="true">i</span></summary>
-                <p>Heb je twee sollicitatiegesprekken gevoerd? Dan betaal je bij een succesvolle plaatsing nog €40.</p>
+                <p>Twee gesprekken bij hetzelfde bedrijf kosten samen €5. Spreek je twee verschillende bedrijven? Dan betaal je bij plaatsing nog €40.</p>
               </details>
             </dd></div>
           </dl>
@@ -42,7 +42,7 @@ export function home(env: Env) {
           <h2 id="werkwijze">Zo werkt InternScout</h2>
           <ol class="steps-list" role="list">
             <li><h3>Deel je cv en vertel wat je zoekt</h3></li>
-            <li><h3>Wij gaan namens jou solliciteren</h3></li>
+            <li><h3>Wij gaan voor je zoeken</h3></li>
             <li><h3>Jij kiest je sollicitatiegesprek</h3><p><a class="text-link" href="/je-sollicitatiegesprek">Bereid je gesprek voor</a></p></li>
           </ol>
         </div>

@@ -1,6 +1,6 @@
 export const PRICE_TERMS = `Aanmelden, zoeken en kennismaken zijn gratis. Je aanmelding is vrijblijvend.
 
-Je betaalt €5 voor elk sollicitatiegesprek dat wij voor je regelen en dat jij daadwerkelijk voert. Dat geldt online en op locatie. Een uitnodiging, een afgezegd gesprek of een gesprek dat nog moet plaatsvinden kost niets.
+Je betaalt één keer €5 per bedrijf, na je eerste sollicitatiegesprek dat wij voor je regelen en dat jij voert. Dat geldt online en op locatie. Vervolggesprekken bij hetzelfde bedrijf kosten niets extra. Een uitnodiging, een afgezegd gesprek of een gesprek dat nog moet plaatsvinden kost niets.
 
 Accepteer je een stage die wij voor je vonden? Dan betaal je €50 in totaal zodra je opleiding de stage heeft goedgekeurd, als dat nodig is. We trekken eerder in rekening gebrachte gesprekskosten van die €50 af. Dit geldt ook als jij en het bedrijf de stage rechtstreeks afronden nadat wij jullie in contact hebben gebracht.
 
@@ -10,4 +10,4 @@ export const APPLICATION_EXPLANATION = `We bekijken je cv en wat je zoekt. Als w
 
 ${PRICE_TERMS}
 
-Heb je drie gesprekken gevoerd? Dan betaal je €15. Neem je vervolgens via ons een stage aan, dan komt daar €35 bij. Samen is dat €50.`;
+Heb je bij twee verschillende bedrijven een gesprek gevoerd? Dan betaal je €10. Neem je vervolgens via ons een stage aan, dan komt daar €40 bij. Samen is dat €50.`;

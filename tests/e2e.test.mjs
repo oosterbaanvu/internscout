@@ -340,8 +340,8 @@ test('authenticated intake-to-agreement workflow, safe follow-up, and capped bil
   const applicationId = stored.id;
   assert.equal((await runtime.bucket.list()).objects.length, 1);
   assert.match(runtime.emails[0].text, /InternScout/);
-  assert.match(runtime.emails[0].text, /€5 voor elk sollicitatiegesprek dat wij voor je regelen en dat jij daadwerkelijk voert/);
-  assert.match(runtime.emails[0].text, /Neem je vervolgens via ons een stage aan, dan komt daar €35 bij/);
+  assert.match(runtime.emails[0].text, /één keer €5 per bedrijf, na je eerste sollicitatiegesprek/i);
+  assert.match(runtime.emails[0].text, /Neem je vervolgens via ons een stage aan, dan komt daar €40 bij/);
   await expectStatus(await submit(), [200, 201, 202]);
   assert.equal(runtime.emails.length, 1, 'A duplicate registration cannot resend confirmation');
   assert.equal(await runtime.db.prepare('SELECT COUNT(*) AS count FROM applications').first('count'), 1);
@@ -427,9 +427,9 @@ test('authenticated intake-to-agreement workflow, safe follow-up, and capped bil
   assert.match(confirmation[0].text, /Bedenktijdtekst/);
   await totals(runtime, agreementId, { due_cents: 0, invoiced_cents: 0, paid_cents: 0 });
 
-  const addPlace = async (label, source = 'internscout') => {
+  const addPlace = async (label, source = 'internscout', company = `Bedrijf ${label}`) => {
     const form = await adminForm(runtime, applicationId, 'place');
-    await adminPost(runtime, form, { team: `Team ${label}`, title: `Stage ${label}`, source });
+    await adminPost(runtime, form, { company, team: `Team ${label}`, title: `Stage ${label}`, source });
     return form.mutationId;
   };
   const addInterview = async (placeId, day = -1) => {
@@ -475,7 +475,10 @@ test('authenticated intake-to-agreement workflow, safe follow-up, and capped bil
 
   const secondRound = await addInterview(firstPlace);
   await correct(secondRound, 'held');
-  await totals(runtime, agreementId, { due_cents: 1000 });
+  await totals(runtime, agreementId, { due_cents: 500 });
+  const otherTeam = await addPlace('A tweede team', 'internscout', '  BEDRIJF  a  ');
+  await correct(await addInterview(otherTeam), 'held');
+  await totals(runtime, agreementId, { due_cents: 500 });
   await correct(interview, 'cancelled');
   await totals(runtime, agreementId, { due_cents: 500 });
 
