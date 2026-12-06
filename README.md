@@ -57,3 +57,7 @@ Zet `INTRO_ENABLED=true` en vul `INTRO_BOOKING_URL` in met de openbare HTTPS-boe
 Voeg een goedgekeurde case toe aan `src/experiences.ts`. Beschrijf wat de student zocht, wat InternScout deed en wat eruit kwam. Gebruik alleen goedgekeurde gegevens over opleiding, niveau, opdrachttype en regio. Zet `status` op `gepubliceerd` en `publicationApproved` op `true` nadat de toestemming voor de case is vastgelegd. De eerste gepubliceerde case verschijnt ook op de homepage.
 
 Laat naam en bedrijfsnaam weg voor een anonieme case. Voeg optionele velden `studentName`, `companyName` en `quote` als `{ value, permissionRecorded }` toe wanneer toestemming voor elk specifiek onderdeel is vastgelegd. Een goedgekeurde foto gebruikt `{ src, alt, permissionRecorded }` en een WebP-, JPEG- of PNG-bestand in `public/ervaringen-media/`. Verwijs met `src` naar het publieke pad, bijvoorbeeld `/ervaringen-media/bestandsnaam.webp`, en beschrijf de foto in `alt`. Bewaar concepten, foto's zonder toestemming en toestemmingsbewijzen buiten dit openbare GitHub-project en de statische bestanden.
+
+## Links voor reviews
+
+Stel `TRUSTPILOT_REVIEW_URL` en eventueel `GOOGLE_REVIEW_URL` in als Worker-variabelen. Gebruik de openbare HTTPS-link naar het Trustpilot-profiel of het reviewformulier en voor Google de link uit het Google Bedrijfsprofiel. Iedere ingestelde link krijgt een eigen knop op `/ervaringen`. Laat een variabele leeg als er nog geen profiel is.

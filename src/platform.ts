@@ -3,6 +3,8 @@ export interface Env {
   CVS: R2Bucket;
   ASSETS: Fetcher;
   SITE_URL?: string;
+  TRUSTPILOT_REVIEW_URL?: string;
+  GOOGLE_REVIEW_URL?: string;
   PAID_ENABLED?: string;
   INTRO_ENABLED?: string;
   INTRO_BOOKING_URL?: string;

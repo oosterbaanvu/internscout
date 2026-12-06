@@ -8,7 +8,7 @@ export function home(env: Env) {
   const latest = publishedExperiences[0];
   return page({
     title: "InternScout",
-    description: "InternScout zoekt voor hbo- en wo-studenten naar stages, afstudeeropdrachten en onderzoeksplekken in IT, data en AI.",
+    description: "InternScout zoekt stages, afstudeeropdrachten en onderzoeksplekken en regelt sollicitatiegesprekken voor je.",
     env,
     scripts: ["/home.js"],
     body: `
@@ -16,9 +16,9 @@ export function home(env: Env) {
         <div class="hero-copy">
           <h1 id="hoofdkop" aria-label="Wij zoeken jouw stage of afstudeeropdracht">Wij zoeken jouw <span class="hero-word" data-hero-word>afstudeeropdracht.</span></h1>
           <p class="hero-lead">Vertel ons wat je zoekt. Wij vinden passende bedrijven, sturen je sollicitatie en regelen gesprekken voor je.</p>
-          <p class="hero-audience">Voor hbo- en wo-studenten in IT, data en AI.</p>
           <div class="hero-actions">
             <a class="button button--primary" href="/aanmelden">${intakeLabel}</a>
+            <button type="button" class="hero-rotation-toggle" data-hero-rotation hidden></button>
           </div>
         </div>
         <aside class="hero-prices" aria-labelledby="tarieven">
@@ -26,7 +26,13 @@ export function home(env: Env) {
           <dl>
             <div class="hero-price"><dt>€0</dt><dd>Aanmelden en zoeken</dd></div>
             <div class="hero-price"><dt>€5</dt><dd>Per gevoerd sollicitatiegesprek dat wij regelen</dd></div>
-            <div class="hero-price"><dt>€50</dt><dd>Totaal bij een stage via ons, inclusief gesprekskosten</dd></div>
+            <div class="hero-price"><dt>€50</dt><dd class="hero-price-total">
+              <span>Totaal bij een stage via ons, inclusief gesprekskosten</span>
+              <details class="price-example" data-price-example>
+                <summary aria-label="Rekenvoorbeeld bij €50"><span aria-hidden="true">i</span></summary>
+                <p>Heb je twee sollicitatiegesprekken gevoerd? Dan betaal je bij een succesvolle plaatsing nog €40.</p>
+              </details>
+            </dd></div>
           </dl>
         </aside>
       </section>
@@ -35,9 +41,9 @@ export function home(env: Env) {
         <div class="container">
           <h2 id="werkwijze">Zo werkt InternScout</h2>
           <ol class="steps-list" role="list">
-            <li><h3>Deel je cv en wensen</h3><p>Je krijgt per mail uitleg over de aanpak en de kosten.</p></li>
-            <li><h3>Wij doen het zoekwerk</h3><p>Na jouw akkoord nemen we contact op met bedrijven die bij je passen.</p></li>
-            <li><h3>Jij kiest je stage</h3><p>Jij beslist met wie je spreekt en welk aanbod je aanneemt.</p></li>
+            <li><h3>Deel je cv en vertel wat je zoekt</h3></li>
+            <li><h3>Wij gaan namens jou solliciteren</h3></li>
+            <li><h3>Jij kiest je sollicitatiegesprek</h3><p><a class="text-link" href="/je-sollicitatiegesprek">Bereid je gesprek voor</a></p></li>
           </ol>
         </div>
       </section>
@@ -75,7 +81,20 @@ function experienceCard(experience: (typeof publishedExperiences)[number]) {
   </article>`;
 }
 
+function reviewUrl(value: string | undefined, hosts: string[]): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && !url.port && !url.username && !url.password &&
+      hosts.includes(url.hostname) && url.pathname !== "/" ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
 export function experiences(env: Env) {
+  const trustpilot = reviewUrl(env.TRUSTPILOT_REVIEW_URL, ["trustpilot.com", "www.trustpilot.com", "nl.trustpilot.com"]);
+  const google = reviewUrl(env.GOOGLE_REVIEW_URL, ["g.page", "search.google.com", "maps.app.goo.gl", "maps.google.com", "www.google.com", "www.google.nl"]);
   return page({
     title: "Studenten geholpen door InternScout",
     env,
@@ -85,6 +104,10 @@ export function experiences(env: Env) {
       ${publishedExperiences.length
         ? `<div class="case-list">${publishedExperiences.map(experienceCard).join("")}</div>`
         : `<p class="experience-empty">Binnenkort lees je hier hoe studenten via InternScout hun stage of afstudeeropdracht vonden.</p>`}
+      ${trustpilot || google ? `<nav class="review-links" aria-label="Schrijf een review">
+        ${trustpilot ? `<a class="text-link" href="${escapeHtml(trustpilot)}">Schrijf een review op Trustpilot</a>` : ""}
+        ${google ? `<a class="text-link" href="${escapeHtml(google)}">Schrijf een review op Google</a>` : ""}
+      </nav>` : ""}
     </section>`,
   });
 }

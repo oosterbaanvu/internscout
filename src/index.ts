@@ -1,6 +1,7 @@
 import { publishedPhotoPaths } from "./experiences";
 import { handleIntake, sendPendingIntakeConfirmations } from "./intake";
 import type { Env } from "./platform";
+import { interviewGuide } from "./interview-guide";
 import { experiences, home, missingPage, privacy } from "./public-pages";
 import { handleWorkflow, runWorkflowCron } from "./workflow";
 
@@ -25,9 +26,12 @@ async function route(request: Request, env: Env): Promise<Response> {
         return home(env);
       case "/ervaringen":
         return experiences(env);
+      case "/je-sollicitatiegesprek":
+        return interviewGuide(env);
       case "/privacy":
         return privacy(env);
       case "/ervaringen/":
+      case "/je-sollicitatiegesprek/":
       case "/privacy/":
       case "/aanmelden/":
         return new Response(null, { status: 308, headers: { Location: pathname.slice(0, -1) } });

@@ -274,7 +274,14 @@ async function totals(runtime, agreementId, expected) {
 }
 
 test('intake validates the PDF, retains the same submission, retries mail, and works with paid orders disabled', async (context) => {
-  const runtime = await setup(context, { PAID_ENABLED: 'false' });
+  const runtime = await setup(context, {
+    PAID_ENABLED: 'false',
+    TRUSTPILOT_REVIEW_URL: 'https://nl.trustpilot.com/review/internscout.example',
+    GOOGLE_REVIEW_URL: 'https://g.page/r/example/review',
+  });
+  const experiences = await expectStatus(await runtime.request('/ervaringen'), 200);
+  assert.match(experiences, /href="https:\/\/nl.trustpilot.com\/review\/internscout.example"/);
+  assert.match(experiences, /href="https:\/\/g.page\/r\/example\/review"/);
   const signupPage = await expectStatus(await runtime.request('/aanmelden'), 200);
   const hidden = hiddenFields(signupPage);
   const email = 'mail-retry@example.test';
@@ -325,8 +332,10 @@ test('intake validates the PDF, retains the same submission, retries mail, and w
 });
 
 test('authenticated intake-to-agreement workflow, safe follow-up, and capped billing', async (context) => {
-  const runtime = await setup(context);
-  const { stored, submit } = await application(runtime);
+  const runtime = await setup(context, { GOOGLE_REVIEW_URL: 'https://g.page.invalid/review' });
+  assert.doesNotMatch(await expectStatus(await runtime.request('/ervaringen'), 200), /Schrijf een review/);
+  const { stored, submit } = await application(runtime, { level: 'Mbo 4' });
+  assert.equal(stored.education_level, 'Mbo 4');
   const email = stored.email;
   const applicationId = stored.id;
   assert.equal((await runtime.bucket.list()).objects.length, 1);

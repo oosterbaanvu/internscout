@@ -6,7 +6,7 @@ Accepteer je een stage die wij voor je vonden? Dan betaal je €50 in totaal zod
 
 Voor een stage die je zelfstandig vindt of waarvoor je vóór onze zoekopdracht al een sollicitatie had gemeld, rekenen we geen plaatsingskosten. Je betaalt nooit meer dan €50 voor je hele traject, inclusief eventuele btw.`;
 
-export const APPLICATION_EXPLANATION = `We bekijken je cv en zoekwensen. Als we je kunnen helpen, sturen we je een voorstel. Na jouw akkoord zoeken we bedrijven, scherpen we je sollicitatie aan en regelen we gesprekken. Jij beslist aan welke gesprekken je deelneemt en welke stage je aanneemt.
+export const APPLICATION_EXPLANATION = `We bekijken je cv en wat je zoekt. Als we je kunnen helpen, sturen we je een voorstel. Na jouw akkoord zoeken we bedrijven, scherpen we je sollicitatie aan en regelen we gesprekken. Jij beslist aan welke gesprekken je deelneemt en welke stage je aanneemt.
 
 ${PRICE_TERMS}
 

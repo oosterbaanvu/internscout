@@ -12,7 +12,7 @@ interface PageOptions {
   description?: string;
 }
 
-export const intakeLabel = "Vrijblijvend aanmelden";
+export const intakeLabel = "Aanmelden";
 
 function wordmark() {
   return `<a class="wordmark" href="/" aria-label="InternScout, voorpagina">

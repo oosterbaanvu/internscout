@@ -1,5 +1,9 @@
 # Kopieer dit bestand naar .dev.vars voor eigen lokale instellingen.
 SITE_URL="http://localhost:3000"
+
+# Optioneel. Voeg alleen openbare, officiële reviewlinks toe.
+TRUSTPILOT_REVIEW_URL=""
+GOOGLE_REVIEW_URL=""
 PAID_ENABLED="false"
 INTRO_ENABLED="false"
 INTRO_BOOKING_URL=""

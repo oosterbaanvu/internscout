@@ -3,7 +3,7 @@ interface StudentExperience {
   publicationApproved: boolean;
   title: string;
   education: string;
-  level: "hbo" | "wo";
+  level: string;
   placeType: string;
   region: string;
   goal: string;

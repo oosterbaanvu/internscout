@@ -192,14 +192,22 @@ img { display: block; max-width: 100%; height: auto; }
   line-height: 1.5;
 }
 
-.hero-audience { max-width: 52ch; margin-top: .65rem; color: var(--muted); }
-
 .hero-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: .72rem 1.1rem;
   margin-top: 1.65rem;
+}
+
+.hero-rotation-toggle {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  min-width: 2rem;
+  min-height: 2rem;
+  font: inherit;
 }
 
 .hero-prices {
@@ -229,6 +237,42 @@ img { display: block; max-width: 100%; height: auto; }
 }
 
 .hero-price dd { font-size: .96rem; line-height: 1.4; }
+
+.hero-price-total { display: flex; align-items: center; gap: .4rem; }
+.price-example { position: relative; flex: none; }
+.price-example summary {
+  display: grid;
+  place-items: center;
+  font: 700 .81rem/1 var(--font);
+  width: 1.55rem;
+  height: 1.55rem;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  list-style: none;
+  cursor: pointer;
+}
+.price-example summary::-webkit-details-marker { display: none; }
+.price-example summary:focus-visible { outline-color: var(--white); }
+.price-example p {
+  position: absolute;
+  z-index: 1;
+  inset-inline-end: 0;
+  top: 100%;
+  width: min(15rem, 65vw);
+  margin: 0;
+  padding: .8rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--white);
+  color: var(--ink);
+  box-shadow: 0 4px 12px #111d3a26;
+}
+
+.review-links { display: flex; flex-wrap: wrap; gap: .65rem 1.15rem; margin-top: 1.3rem; }
+
+.guide-copy { max-width: 66ch; }
+.guide-copy section { margin-top: 2rem; }
+.guide-copy h2 { margin-bottom: .65rem; font-size: clamp(1.3rem, 3vw, 1.75rem); }
 
 .how-section {
   border-block: 1px solid var(--line);

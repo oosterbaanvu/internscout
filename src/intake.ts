@@ -206,7 +206,7 @@ async function sendConfirmation(env: Env, application: StoredApplication): Promi
     await sendMail(env, {
       to: application.email,
       subject: 'InternScout heeft je aanvraag ontvangen',
-      text: `Bedankt voor je aanvraag. We hebben je cv en zoekwensen ontvangen.\n\n${APPLICATION_EXPLANATION}\n\n${mailLink}InternScout`,
+      text: `Bedankt voor je aanvraag. We hebben je cv en aanmelding ontvangen.\n\n${APPLICATION_EXPLANATION}\n\n${mailLink}InternScout`,
       idempotencyKey: `intake-${application.id}`,
     });
   } catch {
@@ -259,13 +259,13 @@ async function submitIntake(request: Request, env: Env): Promise<Response> {
     const payloadHash = await hashToken(JSON.stringify([values, cvHash, cv.filename]));
     const cvKey = `applications/${id}/cv.pdf`;
     await env.DB.prepare(`
-      INSERT INTO applications (id, created_at, payload_sha256, name, email, study_program, institution, level, linkedin_url,
+      INSERT INTO applications (id, created_at, payload_sha256, name, email, study_program, institution, education_level, linkedin_url,
         cv_key, cv_filename, cv_sha256, placement_type, subject, start_period, duration, region, transport, max_travel_minutes,
         education_requirements, current_applications, motivation)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO NOTHING
     `).bind(id, new Date().toISOString(), payloadHash, values.name, values.email, values.study_program, values.institution,
-      values.level, values.linkedin_url || null, cvKey, cv.filename, cvHash, values.placement_type, values.subject, values.start_period,
+      values.level || null, values.linkedin_url || null, cvKey, cv.filename, cvHash, values.placement_type, values.subject, values.start_period,
       values.duration, values.region, values.transport, Number(values.max_travel_minutes), values.education_requirements || null,
       values.current_applications || null, values.motivation).run();
 

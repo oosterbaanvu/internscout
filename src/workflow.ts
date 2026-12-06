@@ -19,7 +19,7 @@ interface Applicant {
   email: string;
   study_program: string;
   institution: string;
-  level: string;
+  education_level: string | null;
   linkedin_url: string | null;
   cv_key: string;
   cv_filename: string;
@@ -116,9 +116,9 @@ function unavailable(env: Env, kind: 'agreement' | 'conversation'): Response {
 
 function appFields(app: Applicant): Detail[] {
   return [
-    { label: 'Opleiding', value: app.study_program },
-    { label: 'Onderwijsinstelling', value: app.institution },
-    { label: 'Onderwijsniveau', value: app.level.toUpperCase() },
+    ...(app.study_program ? [{ label: 'Opleiding', value: app.study_program }] : []),
+    ...(app.institution ? [{ label: 'Onderwijsinstelling', value: app.institution }] : []),
+    ...(app.education_level ? [{ label: 'Onderwijsniveau', value: app.education_level }] : []),
     { label: 'Soort plek', value: app.placement_type },
     { label: 'Richting of onderwerp', value: app.subject },
     { label: 'Startperiode', value: app.start_period },
@@ -269,11 +269,12 @@ async function offerAgreement(env: Env, app: Applicant, form: FormData): Promise
   if (end < start) throw new WorkflowError('De einddatum moet op of na de begindatum vallen.');
   if (end < amsterdamDay.format(new Date())) throw new WorkflowError('Kies een zoekperiode die nog niet is afgelopen.');
   const profile = field(form, 'profile', 6000);
+  const education = [app.study_program, app.institution, app.education_level].filter(Boolean).join(" · ");
   const snapshot: Snapshot = {
     ...config,
     profile: [
       { label: 'Student', value: app.name },
-      { label: 'Opleiding', value: `${app.study_program} · ${app.institution} · ${app.level.toUpperCase()}` },
+      ...(education ? [{ label: 'Opleiding', value: education }] : []),
       { label: 'Persoonlijke zoekcriteria', value: profile },
     ],
   };
