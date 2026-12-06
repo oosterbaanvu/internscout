@@ -4,9 +4,6 @@ export interface Env {
   ASSETS: Fetcher;
   SITE_URL?: string;
   PAID_ENABLED?: string;
-  STRIPE_MODE?: 'test' | 'live';
-  STRIPE_SECRET_KEY?: string;
-  STRIPE_WEBHOOK_SECRET?: string;
   INTRO_ENABLED?: string;
   INTRO_BOOKING_URL?: string;
   LINK_SIGNING_SECRET?: string;
@@ -16,9 +13,9 @@ export interface Env {
   COMPANY_VAT?: string;
   CONTACT_EMAIL?: string;
   PRIVACY_TEXT?: string;
-  CHECKOUT_TERMS?: string;
-  CHECKOUT_WITHDRAWAL?: string;
-  CHECKOUT_TERMS_VERSION?: string;
+  AGREEMENT_TERMS?: string;
+  AGREEMENT_WITHDRAWAL?: string;
+  AGREEMENT_VERSION?: string;
   ACCESS_TEAM_DOMAIN?: string;
   ACCESS_AUD?: string;
   ADMIN_EMAILS?: string;

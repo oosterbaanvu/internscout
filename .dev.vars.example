@@ -1,10 +1,6 @@
 # Kopieer dit bestand naar .dev.vars voor eigen lokale instellingen.
 SITE_URL="http://localhost:3000"
 PAID_ENABLED="false"
-# Gebruik 'test' uitsluitend met een Stripe-testaccount. Live is de standaardmodus.
-STRIPE_MODE="test"
-STRIPE_SECRET_KEY=""
-STRIPE_WEBHOOK_SECRET=""
 INTRO_ENABLED="false"
 INTRO_BOOKING_URL=""
 # Willekeurige geheime tekenreeks van minstens 32 tekens bij kennismaken zonder boekingslink.
@@ -21,9 +17,9 @@ COMPANY_ADDRESS=""
 COMPANY_KVK=""
 COMPANY_VAT=""
 PRIVACY_TEXT=""
-CHECKOUT_TERMS=""
-CHECKOUT_WITHDRAWAL=""
-CHECKOUT_TERMS_VERSION=""
+AGREEMENT_TERMS=""
+AGREEMENT_WITHDRAWAL=""
+AGREEMENT_VERSION=""
 
 # Het Access-teamdomein, de AUD-tag en de toegestane zakelijke accounts (kommagescheiden).
 ACCESS_TEAM_DOMAIN=""

@@ -2,9 +2,7 @@ import { publishedPhotoPaths } from "./experiences";
 import { handleIntake, sendPendingIntakeConfirmations } from "./intake";
 import type { Env } from "./platform";
 import { experiences, home, missingPage, privacy } from "./public-pages";
-import { handleAdmin } from "./admin";
-import { handleInvitation, handleStripeWebhook } from "./invitations";
-import { deliverInvitationMail } from "./invitation-data";
+import { handleWorkflow, runWorkflowCron } from "./workflow";
 
 const staticPaths = new Set([
   "/site.css", "/home.js", "/intake.css", "/intake.js", "/workflow.css",
@@ -14,14 +12,11 @@ const staticPaths = new Set([
 async function route(request: Request, env: Env): Promise<Response> {
   const { pathname } = new URL(request.url);
   const allowRead = request.method === "GET" || request.method === "HEAD";
-  const privateRoute = /^\/(?:beheer|uitnodiging|opdracht|gesprek)(?:\/|$)/.test(pathname);
+  const privateRoute = /^\/(?:beheer|opdracht|gesprek|uitnodiging)(?:\/|$)/.test(pathname);
   const intakeRoute = pathname === "/aanmelden" || pathname.startsWith("/aanmelden/kennismaken/");
 
   try {
-    if (pathname === "/stripe/webhook") return await handleStripeWebhook(request, env);
-    if (pathname === "/beheer" || pathname.startsWith("/beheer/")) return await handleAdmin(request, env, pathname);
-    if (pathname.startsWith("/uitnodiging/")) return await handleInvitation(request, env, pathname);
-    if (privateRoute) return missingPage(env, 404, true);
+    if (privateRoute) return await handleWorkflow(request, env) ?? missingPage(env, 404, true);
     if (intakeRoute) return await handleIntake(request, env);
     if (!allowRead) return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
 
@@ -39,7 +34,7 @@ async function route(request: Request, env: Env): Promise<Response> {
       case "/favicon.ico":
         return new Response(null, { status: 204 });
       case "/robots.txt":
-        return new Response("User-agent: *\nDisallow: /beheer\nDisallow: /uitnodiging/\nDisallow: /stripe/\nDisallow: /opdracht/\nDisallow: /gesprek/\nDisallow: /aanmelden/kennismaken/\n", {
+        return new Response("User-agent: *\nDisallow: /beheer\nDisallow: /uitnodiging/\nDisallow: /opdracht/\nDisallow: /gesprek/\nDisallow: /aanmelden/kennismaken/\n", {
           headers: { "Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff" },
         });
       default: {
@@ -68,7 +63,7 @@ export default {
 
   async scheduled(_controller, env) {
     const results = await Promise.allSettled([
-      deliverInvitationMail(env),
+      runWorkflowCron(env),
       sendPendingIntakeConfirmations(env),
     ]);
     if (results.some((result) => result.status === "rejected")) {

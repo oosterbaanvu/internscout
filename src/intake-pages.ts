@@ -1,6 +1,5 @@
 import { page } from './layout';
 import { escapeHtml, type Env } from './platform';
-import { PRICE_SUMMARY } from './pricing';
 
 export const MAX_CV_BYTES = 5 * 1024 * 1024;
 
@@ -95,15 +94,13 @@ interface FormState {
 export function intakePage(env: Env, state: FormState = {}): Response {
   const { id = crypto.randomUUID(), values = {}, errors = {}, message, status = 200 } = state;
   const errorStep = Object.keys(errors).length && !Object.keys(errors).some(name => fields[0].some(field => field.name === name)) ? '2' : '1';
-  const utilityNote = PRICE_SUMMARY;
   const response = page({
     title: 'Vrijblijvend aanmelden', description: 'Vertel InternScout welke stage, onderzoeksplek of afstudeeropdracht je zoekt.',
     env, active: 'intake', status, privatePage: Boolean(state.values), styles: ['/intake.css'], scripts: ['/intake.js'],
     body: `<div class="container intake-layout">
       <header class="page-intro intake-intro">
-        <p class="eyebrow">Vrijblijvend aanmelden</p>
-        <h1>Vertel ons wat je zoekt.</h1>
-        <p>Zoek je voor je hbo- of wo-opleiding een stage, onderzoeksplek of afstudeeropdracht bij een organisatie in Nederland? Deel je wensen en je cv. Dan bekijken wij hoe we je kunnen helpen.</p>
+        <h1>Vrijblijvend aanmelden</h1>
+        <p>Deel je cv en vertel wat je zoekt. We sturen je daarna per mail hoe we je kunnen helpen en wat het kost.</p>
       </header>
       <div class="intake-content">
         <form class="intake-form" action="/aanmelden" method="post" enctype="multipart/form-data" data-intake-form data-error-step="${errorStep}">
@@ -115,15 +112,13 @@ export function intakePage(env: Env, state: FormState = {}): Response {
           <div class="notice intake-notice" role="alert" data-intake-error${message ? '' : ' hidden'}>${escapeHtml(message ?? '')}</div>
           <section class="intake-step" data-intake-step="1" aria-labelledby="gegevens-title">
             <h2 id="gegevens-title" tabindex="-1">Jouw gegevens</h2>
-            <p class="helper">Vul alle velden in, behalve waar ‘optioneel’ staat.</p>
             <div class="form-grid">${fields[0].map(field => renderField(field, values, errors)).join('')}</div>
             <div class="intake-actions enhanced-only"><button class="button" type="button" data-intake-next>Verder naar je zoekwensen <span aria-hidden="true">→</span></button></div>
           </section>
           <section class="intake-step" data-intake-step="2" aria-labelledby="zoekwensen-title">
             <h2 id="zoekwensen-title" tabindex="-1">Jouw zoekwensen</h2>
-            <p class="helper">Geef aan wanneer je wilt beginnen, welk werk bij je past en waar je kunt reizen.</p>
             <div class="form-grid">${fields[1].map(field => renderField(field, values, errors)).join('')}</div>
-            <div class="intake-submit-note"><p>${utilityNote}</p><p>Lees hoe wij je gegevens gebruiken in onze <a class="text-link" href="/privacy">privacyverklaring</a>.</p></div>
+            <div class="intake-submit-note"><p>Aanmelden is gratis.</p><p>Lees hoe wij je gegevens gebruiken in onze <a class="text-link" href="/privacy">privacyverklaring</a>.</p></div>
             <div class="intake-actions">
               <button type="submit" class="button" data-intake-submit>Verstuur mijn vrijblijvende aanvraag</button>
               <button class="intake-back enhanced-only" type="button" data-intake-back><span aria-hidden="true">←</span> Terug naar je gegevens</button>
@@ -132,20 +127,12 @@ export function intakePage(env: Env, state: FormState = {}): Response {
         </form>
         <section class="intake-success panel" data-intake-success aria-labelledby="aanvraag-succes" hidden>
           <h2 id="aanvraag-succes" tabindex="-1">Je aanvraag is ontvangen.</h2>
-          <p>Wij bekijken je zoekwensen en laten per e-mail weten hoe we je kunnen helpen.</p>
+          <p>Wij bekijken je cv en zoekwensen.</p>
           <p data-confirmation-message></p>
           <p data-introduction-row hidden><a class="text-link" data-introduction-link></a></p>
           <a class="text-link" href="/">Terug naar de startpagina</a>
         </section>
       </div>
-      <aside class="intake-aside">
-        <h2>Wat gebeurt er hierna?</h2>
-        <ol>
-          <li>Wij bekijken je gegevens en je zoekwensen.</li>
-          <li>We laten je per mail weten wat we voor je kunnen doen.</li>
-          <li>Als een bedrijf jou uitnodigt, krijg je een preview per e-mail.</li>
-        </ol>
-      </aside>
     </div>`,
   });
   response.headers.set('Cache-Control', 'no-store');
@@ -161,7 +148,7 @@ export function completionPage(env: Env, mailSent: boolean, offer: IntroductionO
     title: 'Aanvraag ontvangen', env, privatePage: true, styles: ['/intake.css'],
     body: `<div class="container intake-message"><section class="intake-success panel">
       <h1>Je aanvraag is ontvangen.</h1>
-      <p>Wij bekijken je zoekwensen en laten per e-mail weten hoe we je kunnen helpen.</p>
+      <p>Wij bekijken je cv en zoekwensen.</p>
       <p>${confirmationMessage(mailSent)}</p>
       ${offer ? `<p><a class="text-link" href="${escapeHtml(offer.href)}">${escapeHtml(offer.label)}</a></p>` : ''}
       <a class="text-link" href="/">Terug naar de startpagina</a>

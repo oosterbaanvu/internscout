@@ -1,9 +1,13 @@
-export const ACCESS_CENTS = 500;
-export const PLACEMENT_CENTS = 4500;
+export const PRICE_TERMS = `Aanmelden, zoeken en kennismaken zijn gratis. Je aanmelding is vrijblijvend.
 
-export const PRICE_SUMMARY = 'Aanmelden is gratis. Hebben we een uitnodiging voor je stagegesprek ontvangen? Dan betaal je één keer €5 om die te bekijken. Krijg je via zo’n uitnodiging een stage en accepteer je het aanbod, dan betaal je €45 extra. In totaal betaal je maximaal €50.';
+Je betaalt €5 voor elk sollicitatiegesprek dat wij voor je regelen en dat jij daadwerkelijk voert. Dat geldt online en op locatie. Een uitnodiging, een afgezegd gesprek of een gesprek dat nog moet plaatsvinden kost niets.
 
-export const PRICE_AGREEMENT = 'Ik betaal één keer €5 voor toegang tot mijn bevestigde uitnodiging. Komt via een door InternScout aan mij verstrekte uitnodiging een stageovereenkomst tot stand, dan betaal ik eenmalig €45 extra. Dit geldt ook als ik na de uitnodiging rechtstreeks met het bedrijf verderga. De €45 is verschuldigd zodra het bedrijf en ik de stage schriftelijk hebben bevestigd en mijn opleiding de stage heeft goedgekeurd, als die goedkeuring vereist is. Ik meld dit binnen zeven dagen aan InternScout. Voor het hele traject betaal ik maximaal €50.';
+Accepteer je een stage die wij voor je vonden? Dan betaal je €50 in totaal zodra je opleiding de stage heeft goedgekeurd, als dat nodig is. We trekken eerder in rekening gebrachte gesprekskosten van die €50 af. Dit geldt ook als jij en het bedrijf de stage rechtstreeks afronden nadat wij jullie in contact hebben gebracht.
 
-export const DIRECT_DELIVERY = 'Ik verzoek InternScout om mijn uitnodiging direct na betaling beschikbaar te maken, tijdens de bedenktijd.';
-export const PRICE_VERSION = 'uitnodiging-1';
+Voor een stage die je zelfstandig vindt of waarvoor je vóór onze zoekopdracht al een sollicitatie had gemeld, rekenen we geen plaatsingskosten. Je betaalt nooit meer dan €50 voor je hele traject, inclusief eventuele btw.`;
+
+export const APPLICATION_EXPLANATION = `We bekijken je cv en zoekwensen. Als we je kunnen helpen, sturen we je een voorstel. Na jouw akkoord zoeken we bedrijven, scherpen we je sollicitatie aan en regelen we gesprekken. Jij beslist aan welke gesprekken je deelneemt en welke stage je aanneemt.
+
+${PRICE_TERMS}
+
+Heb je drie gesprekken gevoerd? Dan betaal je €15. Neem je vervolgens via ons een stage aan, dan komt daar €35 bij. Samen is dat €50.`;

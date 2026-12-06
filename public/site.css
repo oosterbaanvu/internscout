@@ -167,8 +167,6 @@ img { display: block; max-width: 100%; height: auto; }
   text-transform: uppercase;
 }
 
-.eyebrow-rule { width: 25px; height: 2px; background: currentColor; flex: none; }
-
 .hero {
   display: grid;
   grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
@@ -179,14 +177,12 @@ img { display: block; max-width: 100%; height: auto; }
 
 .hero h1 {
   margin-top: .9rem;
-  max-width: 13ch;
   font-size: clamp(2.55rem, 5.15vw, 4.65rem);
   letter-spacing: -.068em;
 }
 
 .hero h1 span { color: var(--accent); }
 .hero-word { display: block; min-height: 1.06em; }
-.hero h1 { max-width: none; }
 
 .hero-lead {
   max-width: 45ch;
@@ -206,25 +202,33 @@ img { display: block; max-width: 100%; height: auto; }
   margin-top: 1.65rem;
 }
 
-.hero-rotate {
-  min-height: 44px;
-  padding: .4rem;
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-  font-size: .82rem;
-  text-decoration: underline;
-  text-underline-offset: .2em;
-}
-
 .hero-prices {
-  padding: .3rem 0 .4rem clamp(1.05rem, 3vw, 2rem);
-  border-left: 2px solid var(--accent);
+  padding: clamp(1.35rem, 2.8vw, 2.45rem);
+  color: var(--white);
+  background: var(--accent);
+  border-radius: var(--radius);
 }
 
-.hero-prices h2 { font-size: clamp(1.3rem, 2.5vw, 1.8rem); margin-bottom: .65rem; }
-.hero-prices p { max-width: 39ch; color: var(--muted); line-height: 1.6; }
+.hero-prices h2 { font-size: clamp(1.4rem, 2.5vw, 1.9rem); }
+.hero-prices dl { margin-top: 1.2rem; }
+
+.hero-price {
+  display: grid;
+  grid-template-columns: minmax(3.8rem, 28%) 1fr;
+  align-items: center;
+  gap: .8rem;
+  min-height: 67px;
+  padding-block: .35rem;
+  border-top: 1px solid #fff6;
+}
+
+.hero-price dt {
+  font-size: clamp(1.64rem, 3.25vw, 2.7rem);
+  font-weight: 750;
+  letter-spacing: -.055em;
+}
+
+.hero-price dd { font-size: .96rem; line-height: 1.4; }
 
 .how-section {
   border-block: 1px solid var(--line);
@@ -242,15 +246,7 @@ img { display: block; max-width: 100%; height: auto; }
 }
 
 .steps-list li { border-top: 1px solid var(--line); padding-block-start: .95rem; }
-.step-number { display: block; color: var(--accent); font-weight: 750; font-size: .84rem; margin-bottom: .57rem; }
 .steps-list p { max-width: 38ch; margin-top: .47rem; color: var(--muted); }
-
-.faq-section { padding-block: clamp(2.6rem, 6vw, 5rem); }
-.faq-list { max-width: 50rem; margin-top: 1.2rem; }
-.faq-list details { border-top: 1px solid var(--line); padding-block: .85rem; }
-.faq-list details:last-child { border-bottom: 1px solid var(--line); }
-.faq-list summary { cursor: pointer; font-weight: 750; padding-block: .1rem; }
-.faq-list p { max-width: 66ch; margin-top: .55rem; color: var(--muted); }
 
 .experience-band { border-top: 1px solid var(--line); }
 .experience-band-inner {
@@ -340,6 +336,7 @@ fieldset { min-width: 0; }
   .hero h1 { max-width: 16ch; font-size: clamp(2.05rem, 8.6vw, 3.65rem); }
   .hero-lead { margin-top: 1rem; }
   .hero-actions { margin-top: 1.15rem; }
+  .hero-price { min-height: 54px; grid-template-columns: 3.7rem 1fr; }
   .steps-list { grid-template-columns: 1fr; gap: 1.05rem; margin-top: 1.15rem; }
   .steps-list p { max-width: none; }
   .experience-case { flex-direction: column; }
