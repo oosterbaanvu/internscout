@@ -1,4 +1,5 @@
 import { fields, intakePage, introductionPage, completionPage, confirmationMessage, MAX_CV_BYTES, type FieldValues, type IntroductionOffer } from './intake-pages';
+import { PRICE_SUMMARY } from './pricing';
 import { hashToken, isSameOrigin, publicSiteUrl, sendMail, type Env } from './platform';
 
 const MAX_INTAKE_BYTES = MAX_CV_BYTES + 512 * 1024;
@@ -205,7 +206,7 @@ async function sendConfirmation(env: Env, application: StoredApplication): Promi
     await sendMail(env, {
       to: application.email,
       subject: 'InternScout heeft je aanvraag ontvangen',
-      text: `Bedankt voor je aanvraag bij InternScout. Wij hebben je zoekwensen en je cv ontvangen. We bekijken je aanvraag en laten per e-mail weten hoe we je kunnen helpen.\n\nAanmelden is gratis. Er is nog geen betaalde zoekopdracht gestart.\n\n${mailLink}InternScout`,
+      text: `Bedankt voor je aanvraag bij InternScout. Wij hebben je zoekwensen en je cv ontvangen. We bekijken je aanvraag en laten per e-mail weten hoe we je kunnen helpen.\n\n${PRICE_SUMMARY}\n\n${mailLink}InternScout`,
       idempotencyKey: `intake-${application.id}`,
     });
   } catch {

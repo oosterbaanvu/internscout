@@ -1,6 +1,6 @@
 # InternScout
 
-Een Nederlandstalige zoekdienst voor opleidingsgebonden stages, onderzoeksstages en afstudeeropdrachten. De site draait op één Cloudflare Worker met Static Assets, D1 voor aanvragen en zoekopdrachten, een private R2-bucket voor cv's en Resend voor zakelijke e-mail.
+Een Nederlandstalige zoekdienst voor opleidingsgebonden stages, onderzoeksstages en afstudeeropdrachten. De site draait op één Cloudflare Worker met Static Assets, D1 voor aanvragen, uitnodigingen en betalingen, een private R2-bucket voor cv's, Resend voor e-mail en Stripe Checkout voor betalingen.
 
 ## Lokaal draaien
 
@@ -12,7 +12,7 @@ npm run db:local
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). Neem plaatselijke instellingen over uit `.dev.vars.example` naar `.dev.vars`. Zet daarin een geldige Resend-sleutel en afzender om echt te mailen. De geautomatiseerde test gebruikt een onderschepte maildienst binnen de testruntime. De app heeft zelf geen teststand voor beheerlogin of succesvolle mail.
+Open [http://localhost:3000](http://localhost:3000). Neem plaatselijke instellingen over uit `.dev.vars.example` naar `.dev.vars`. Zet daarin een geldige Resend-sleutel en afzender om echt te mailen. De integratietests onderscheppen Stripe en Resend binnen een geïsoleerde Workers-runtime. De app heeft zelf geen teststand voor beheerlogin of succesvolle mail.
 
 ```sh
 npm run check
@@ -36,15 +36,28 @@ npx wrangler d1 migrations apply DB --remote
 npx wrangler deploy
 ```
 
-Gebruik voor openbare productie-instellingen `vars` in `wrangler.jsonc` of behoud bewust dashboard-instellingen met Wrangler `keep_vars`. Zet `RESEND_API_KEY` en `LINK_SIGNING_SECRET` als secrets in Cloudflare. Configureer persoonlijke overeenkomstteksten buiten de openbare repository via Worker-instellingen of secrets. Voeg `.dev.vars` en sleutels nooit aan Git toe. De Worker-cron verwerkt wachtende verzendingen en geplande gespreksopvolging iedere 15 minuten.
+Gebruik voor openbare productie-instellingen `vars` in `wrangler.jsonc` of behoud bewust dashboard-instellingen met Wrangler `keep_vars`. Zet `RESEND_API_KEY` en `LINK_SIGNING_SECRET` als secrets in Cloudflare. Configureer persoonlijke overeenkomstteksten buiten de openbare repository via Worker-instellingen of secrets. Voeg `.dev.vars` en sleutels nooit aan Git toe. De Worker probeert wachtende e-mails iedere 15 minuten opnieuw te versturen.
 
 [Cloudflare D1-migraties](https://developers.cloudflare.com/d1/reference/migrations/) · [Private R2-instellingen](https://developers.cloudflare.com/r2/buckets/public-buckets/) · [Cloudflare Access voor een Worker](https://developers.cloudflare.com/workers/configuration/cloudflare-access/) · [Resend-domeinen](https://resend.com/docs/dashboard/domains/introduction)
 
-## Vrijblijvende aanvragen en betaalde zoekopdrachten
+## Uitnodigingen en betalingen
 
-De betaalde zoekopdracht staat standaard uit (`PAID_ENABLED=false`). Vrijblijvende aanvragen werken onafhankelijk. Laat de consumententeksten beoordelen, vul `AGREEMENT_TERMS` (waaronder hoe de student stopt), `AGREEMENT_WITHDRAWAL` en `AGREEMENT_VERSION` in en zet daarna `PAID_ENABLED=true` om persoonlijke opdrachten te kunnen versturen. Gebruik een nieuwe versie bij een inhoudelijke wijziging. De persoonlijke uitnodiging bevat de afgesproken criteria en voorwaarden. Het akkoord bewaart de exacte aanvaarde tekst en het acceptatietijdstip.
+Aanmelden is gratis. Registreer in beheer alleen uitnodigingen die een bedrijf persoonlijk aan de student heeft gericht. Bewaar de oorspronkelijke tekst, bedrijfsnaam en afzender. De student krijgt per mail een privélink naar een preview met soort stage, regio en bekende datum en tijd. De link vervalt na 90 dagen.
 
-Het beheer houdt verschuldigd en betaald apart. Een gevoerd eerste gesprek telt eenmaal per geschikte aangedragen plek. Een kwalificerende plaatsing vult het totaal aan tot €50. Stuur in de pilot facturen en betaalverzoeken handmatig aan de hand van het openstaande bedrag.
+Aan het genormaliseerde e-mailadres koppelt InternScout één traject, ook als iemand zich meer dan eens met dat adres aanmeldt. Gebruik daarom voor dezelfde student steeds hetzelfde adres. Een bevestigde betaling van €5 geeft toegang tot de uitnodigingen in dit traject. Een uitkomst zonder plaatsing voegt geen kosten toe. Bevestigt de student een schriftelijke stageovereenkomst via onze uitnodiging én dat de eventuele opleidingsgoedkeuring rond is, dan kan de student de eenmalige €45 afzonderlijk betalen. Het beheer zet geen factuur of afschrijving in gang bij een uitnodiging, stilte, gesprek of aanbod. Er worden geen uitkomsten bij werkgevers opgevraagd.
+
+De Stripe-route staat standaard uit met `PAID_ENABLED=false`.
+
+1. Configureer in Stripe de gewenste betaalmethoden voor eurobetalingen. Gebruik eerst Stripe-testmodus met `STRIPE_MODE=test`. Gebruik voor livegang `STRIPE_MODE=live` en een live sleutel.
+2. Voeg `STRIPE_SECRET_KEY` toe als Worker-secret. Schakel in Stripe een webhook voor `https://jouw-domein.nl/stripe/webhook` in voor `checkout.session.completed`, `checkout.session.async_payment_succeeded` en `charge.refunded`. Zet het ondertekeningsgeheim van dat endpoint in `STRIPE_WEBHOOK_SECRET`.
+3. Configureer de bedrijfs- en contactgegevens, Resend, de privacytekst en de geldende `CHECKOUT_TERMS`, `CHECKOUT_WITHDRAWAL` en `CHECKOUT_TERMS_VERSION`. Neem de werkwijze voor herroeping en het modelformulier op in de tekst vóór de koop. Beoordeel de teksten voor livegang.
+4. Zet `PAID_ENABLED=true`. Probeer de hele flow met Stripe-testsleutels en een echt bereikbaar testmailadres. Controleer ook een afgebroken betaling, een volledige terugbetaling en levering na de bedenktijd.
+
+Het prijsakkoord, tijdstip, uitnodigingsnummer, versie en afzonderlijke verzoek om directe levering worden vastgelegd. De betaalbevestiging bevat een kopie. Zonder verzoek om directe levering wacht de site tot na de bedenktijd. Een prijsakkoord geldt niet als afstand van bedenktijd. Behandel herroepingen via het opgegeven contactadres en voer eventuele terugbetalingen uit in Stripe. De Worker verwerkt bevestigde volledige terugbetalingen via de webhook.
+
+Migratie `0004_invitations.sql` voegt het nieuwe traject toe. Eerder vastgelegde akkoorden en transacties blijven in D1 staan. Onder een aanvraag met een eerder akkoord is de originele tekst via beheer te downloaden. Behandel een eventueel lopend eerder traject volgens het eerder vastgelegde akkoord.
+
+[Stripe Checkout en webhooks](https://docs.stripe.com/checkout/fulfillment?ui=full-page) · [ACM over bedenktijd](https://www.acm.nl/nl/verkoop-aan-consumenten/klantenservice/bedenktijd) · [ACM over schriftelijke bevestiging](https://www.acm.nl/nl/verkoop-aan-consumenten/de-koop-sluiten/schriftelijk-bevestigen)
 
 ## Teams-kennismaking
 

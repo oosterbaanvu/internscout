@@ -1,171 +1,20 @@
-.workflow {
-  padding-block: clamp(2.4rem, 6vw, 4.5rem) 4.5rem;
-  overflow-wrap: anywhere;
-}
+.journey { max-width: 47rem; padding-block: clamp(2.2rem, 5vw, 4.5rem); overflow-wrap: anywhere; }
+.journey h2 { font-size: clamp(1.35rem, 3vw, 1.8rem); margin-bottom: .65rem; }
+.journey p + p { margin-top: .6rem; }
+.journey p + .button, .journey .button + p { margin-top: .85rem; }
+.journey-details { display: grid; gap: .55rem; margin-block: 1.25rem; }
+.journey-details div { display: grid; grid-template-columns: minmax(7rem, 1fr) 2fr; gap: .5rem; }
+.journey-details dt { font-weight: 750; }
+.journey-section { border-top: 1px solid var(--line); padding-top: 1.15rem; margin-top: 1.25rem; }
+.journey-form { display: grid; justify-items: start; gap: .9rem; margin-top: .65rem; }
+.journey-form .field { width: 100%; }
+.journey-form summary, .journey-section > summary { cursor: pointer; font-weight: 750; }
+.journey-form details p { margin-top: .6rem; }
+.journey-check { display: grid; grid-template-columns: 1.15rem 1fr; align-items: start; gap: .55rem; }
+.journey-check input { width: 1rem; height: 1rem; margin: .25rem 0 0; }
+.original-invitation { white-space: pre-wrap; padding: 1rem; margin-block: .9rem; border: 1px solid var(--line); background: var(--white); }
 
-.workflow--student { max-width: 46rem; }
-.workflow--admin { max-width: 70rem; }
-.workflow-intro { margin-bottom: clamp(1.55rem, 3.2vw, 2.45rem); }
-.workflow-intro p { font-size: 1.05rem; }
-
-.workflow-section {
-  display: grid;
-  align-items: start;
-  gap: .85rem;
-  margin-top: 1.65rem;
-  padding-top: 1.55rem;
-  border-top: 1px solid var(--line);
-}
-
-.workflow-section h2 {
-  font-size: clamp(1.4rem, 2.8vw, 1.8rem);
-  letter-spacing: -.035em;
-}
-
-.workflow--student .workflow-section h3 { margin-top: .75rem; }
-.workflow .notice + .notice { margin-top: .65rem; }
-.workflow .workflow-details + .notice { margin-top: 1rem; }
-
-.workflow-details > div {
-  display: grid;
-  grid-template-columns: minmax(0, .85fr) minmax(0, 1.65fr);
-  gap: .75rem 1.25rem;
-  padding-block: .58rem;
-  border-bottom: 1px solid var(--line);
-}
-
-.workflow-details dt { font-weight: 720; }
-.workflow-details dd { white-space: pre-wrap; }
-
-.workflow-disclosure {
-  border-block-end: 1px solid var(--line);
-}
-
-.workflow-disclosure > summary {
-  min-height: 44px;
-  padding-block: .68rem;
-  color: var(--accent);
-  cursor: pointer;
-  font-weight: 730;
-}
-
-.workflow-disclosure > summary:hover { text-decoration: underline; }
-.workflow-disclosure > form { margin-block: .4rem 1rem; }
-
-.workflow-form {
-  display: grid;
-  justify-items: start;
-  gap: .9rem;
-  min-width: 0;
-}
-
-.workflow-form .field, .workflow-columns { width: 100%; }
-.workflow-form .field { font-weight: 680; }
-.workflow-form .field :is(input, select, textarea) { font-weight: 400; }
-.workflow-form .field :is(input, select, textarea) { min-width: 0; max-width: 100%; }
-.workflow-form .field textarea { resize: vertical; }
-
-.workflow-columns {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: .9rem;
-}
-
-.workflow-form fieldset {
-  display: grid;
-  gap: .2rem;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-width: 0;
-}
-
-.workflow-form legend { font-weight: 750; padding: 0 0 .45rem; }
-
-.workflow-check {
-  display: flex;
-  align-items: flex-start;
-  gap: .66rem;
-  min-height: 44px;
-  padding-block: .45rem;
-  cursor: pointer;
-}
-
-.workflow-check input {
-  flex: 0 0 1.08rem;
-  inline-size: 1.08rem;
-  block-size: 1.08rem;
-  margin: .22rem 0 0;
-  accent-color: var(--accent);
-}
-
-.workflow-pricing {
-  display: grid;
-  gap: .72rem;
-  width: 100%;
-  padding: clamp(1rem, 3vw, 1.35rem);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--pale);
-}
-
-.workflow-application {
-  margin-top: .7rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--white);
-  scroll-margin-top: 1rem;
-}
-
-.workflow-application > summary {
-  display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) .55rem;
-  align-items: center;
-  gap: .85rem;
-  min-height: 67px;
-  padding: .8rem clamp(.8rem, 3vw, 1.35rem);
-  cursor: pointer;
-  list-style: none;
-}
-
-.workflow-application > summary::-webkit-details-marker { display: none; }
-.workflow-application > summary:hover { background: var(--pale); }
-.workflow-application > summary::after {
-  content: '';
-  width: .5rem;
-  height: .5rem;
-  border-right: 2px solid var(--accent);
-  border-bottom: 2px solid var(--accent);
-  transform: rotate(45deg);
-  justify-self: end;
-}
-.workflow-application[open] > summary::after { transform: rotate(225deg); }
-.workflow-application strong { font-weight: 780; }
-.workflow-application small, .workflow-summary-status {
-  display: block;
-  color: var(--muted);
-  font-size: .88rem;
-}
-
-.workflow-application-content { padding: 0 clamp(.8rem, 3vw, 1.35rem) 1.45rem; }
-.workflow-application-content > .workflow-section:first-child { margin-top: 0; }
-
-.workflow-place {
-  display: grid;
-  gap: .6rem;
-  padding: .9rem 1rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-}
-
-.workflow-place > h3 { margin: 0; font-size: 1.12rem; }
-.workflow-place > p:not(.notice) { color: var(--muted); }
-.workflow-conversation { padding-block-start: .65rem; border-top: 1px solid var(--line); }
-.workflow-conversation .workflow-disclosure { border-bottom: 0; }
-
-@media (max-width: 36rem) {
-  .workflow-details > div { grid-template-columns: 1fr; gap: .14rem; }
-  .workflow-columns { grid-template-columns: 1fr; }
-  .workflow-application > summary { grid-template-columns: minmax(0, 1fr) .55rem; gap: .15rem .65rem; }
-  .workflow-application > summary::after { grid-column: 2; grid-row: 1 / span 2; }
-}
+.admin-applications { display: grid; gap: .75rem; margin-top: 1.1rem; }
+.admin-applications > details > summary { cursor: pointer; font-weight: 750; }
+.admin-applications > details > summary + p { margin-top: .75rem; }
+.admin-invitations { display: grid; gap: .6rem; padding-left: 1rem; }

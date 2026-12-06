@@ -5,6 +5,7 @@ interface PageOptions {
   body: string;
   env: Env;
   privatePage?: boolean;
+  stripeCheckout?: boolean;
   styles?: string[];
   scripts?: string[];
   status?: number;
@@ -55,10 +56,10 @@ function publicFooter(env: Env) {
   </footer>`;
 }
 
-export function securityHeaders(privatePage = false): Headers {
+export function securityHeaders(privatePage = false, stripeCheckout = false): Headers {
   const headers = new Headers({
     "Content-Type": "text/html; charset=utf-8",
-    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+    "Content-Security-Policy": `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'${stripeCheckout ? ' https://checkout.stripe.com' : ''}; frame-ancestors 'none'; base-uri 'none'`,
     "Referrer-Policy": privatePage ? "no-referrer" : "strict-origin-when-cross-origin",
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
@@ -72,7 +73,7 @@ export function securityHeaders(privatePage = false): Headers {
 }
 
 export function page({
-  title, body, env, privatePage = false, styles = [], scripts = [], status = 200, active, description,
+  title, body, env, privatePage = false, stripeCheckout = false, styles = [], scripts = [], status = 200, active, description,
 }: PageOptions): Response {
   const fullTitle = title === "InternScout" ? title : `${title} | InternScout`;
   return new Response(`<!doctype html>
@@ -93,5 +94,5 @@ export function page({
   <main id="inhoud" tabindex="-1">${body}</main>
   ${privatePage ? "" : publicFooter(env)}
 </body>
-</html>`, { status, headers: securityHeaders(privatePage) });
+</html>`, { status, headers: securityHeaders(privatePage, stripeCheckout) });
 }

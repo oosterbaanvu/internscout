@@ -1,5 +1,6 @@
 import { page } from './layout';
 import { escapeHtml, type Env } from './platform';
+import { PRICE_SUMMARY } from './pricing';
 
 export const MAX_CV_BYTES = 5 * 1024 * 1024;
 
@@ -94,7 +95,7 @@ interface FormState {
 export function intakePage(env: Env, state: FormState = {}): Response {
   const { id = crypto.randomUUID(), values = {}, errors = {}, message, status = 200 } = state;
   const errorStep = Object.keys(errors).length && !Object.keys(errors).some(name => fields[0].some(field => field.name === name)) ? '2' : '1';
-  const utilityNote = 'Aanmelden is gratis. Met dit formulier start je nog geen betaalde zoekopdracht.';
+  const utilityNote = PRICE_SUMMARY;
   const response = page({
     title: 'Vrijblijvend aanmelden', description: 'Vertel InternScout welke stage, onderzoeksplek of afstudeeropdracht je zoekt.',
     env, active: 'intake', status, privatePage: Boolean(state.values), styles: ['/intake.css'], scripts: ['/intake.js'],
@@ -142,7 +143,7 @@ export function intakePage(env: Env, state: FormState = {}): Response {
         <ol>
           <li>Wij bekijken je gegevens en je zoekwensen.</li>
           <li>We laten je per mail weten wat we voor je kunnen doen.</li>
-          <li>Pas na jouw akkoord gaan wij namens jou op zoek.</li>
+          <li>Als een bedrijf jou uitnodigt, krijg je een preview per e-mail.</li>
         </ol>
       </aside>
     </div>`,
