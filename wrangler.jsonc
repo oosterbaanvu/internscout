@@ -3,7 +3,7 @@
   "name": "internscout",
   "main": "src/index.ts",
   "compatibility_date": "2025-11-18",
-  "workers_dev": false,
+  "workers_dev": true,
   "preview_urls": false,
   "keep_vars": true,
   "assets": {
