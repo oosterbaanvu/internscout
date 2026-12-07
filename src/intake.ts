@@ -259,6 +259,21 @@ function cvMailBody(id: string, values: FieldValues): string {
   return [`Nieuwe aanmelding ${id}. Het cv zit in de bijlage.`, ...details].join('\n\n');
 }
 
+async function forwardIntake(env: Env, inbox: string, id: string, values: FieldValues, cv: { bytes: ArrayBuffer; filename: string }): Promise<boolean> {
+  try {
+    await sendMail(env, {
+      to: inbox,
+      subject: `Cv bij aanmelding ${id} · InternScout`,
+      text: cvMailBody(id, values),
+      attachments: [{ filename: cv.filename, content: pdfAttachment(cv.bytes) }],
+      idempotencyKey: `cv-${id}`,
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function submitIntake(request: Request, env: Env): Promise<Response> {
   if (!isSameOrigin(request, env)) return formError(request, env, 403, 'Open het formulier op InternScout en probeer het opnieuw.');
   let data: FormData;
@@ -274,6 +289,19 @@ async function submitIntake(request: Request, env: Env): Promise<Response> {
   const cv = await readCv(data, errors);
   if (!SUBMISSION_ID_PATTERN.test(id)) return formError(request, env, 422, 'Het formulier is verlopen. Open het opnieuw en controleer je gegevens.', { values, errors });
   if (!cv || Object.keys(errors).length) return formError(request, env, 422, 'Controleer de gemarkeerde velden.', { id, values, errors });
+
+  const inbox = env.CV_INBOX?.trim();
+  if (!inbox || !/^[^@\s,<>;]+@[^@\s,<>;]+\.[^@\s,<>;]+$/.test(inbox)) {
+    return formError(request, env, 503, 'Aanmelden is tijdelijk niet beschikbaar. Probeer het later opnieuw.', { id, values });
+  }
+  if (env.INTAKE_EMAIL_ONLY === 'true') {
+    if (!await forwardIntake(env, inbox, id, values, cv)) {
+      return formError(request, env, 503, CV_RETRY_MESSAGE, { id, values });
+    }
+    const message = 'We bekijken je aanmelding en nemen per mail contact met je op.';
+    if (wantsJson(request)) return json({ confirmationMessage: message, introduction: null }, 200);
+    return completionPage(env, message, null);
+  }
 
   try {
     const cvHash = await sha256(cv.bytes);
@@ -299,23 +327,11 @@ async function submitIntake(request: Request, env: Env): Promise<Response> {
       return formError(request, env, 409, message, { id: newId, values });
     }
     if (!existing.stored_at) {
-      const inbox = env.CV_INBOX?.trim();
-      if (!inbox || !/^[^@\s,<>;]+@[^@\s,<>;]+\.[^@\s,<>;]+$/.test(inbox)) {
-        return formError(request, env, 503, 'Aanmelden is tijdelijk niet beschikbaar. Probeer het later opnieuw.', { id, values });
-      }
       // Only retry within the mail provider's deduplication window.
       if (Date.now() - Date.parse(existing.created_at) > MAIL_RETRY_WINDOW_MS) {
         return formError(request, env, 503, 'We kunnen niet meer controleren of je cv is aangekomen. Neem contact op met InternScout voordat je opnieuw een aanvraag doet.', { id, values });
       }
-      try {
-        await sendMail(env, {
-          to: inbox,
-          subject: `Cv bij aanmelding ${id} · InternScout`,
-          text: cvMailBody(id, values),
-          attachments: [{ filename: cv.filename, content: pdfAttachment(cv.bytes) }],
-          idempotencyKey: `cv-${id}`,
-        });
-      } catch {
+      if (!await forwardIntake(env, inbox, id, values, cv)) {
         return formError(request, env, 503, CV_RETRY_MESSAGE, { id, values });
       }
       await env.DB.prepare('UPDATE applications SET stored_at = ?, cv_key = ? WHERE id = ? AND stored_at IS NULL')
@@ -326,7 +342,7 @@ async function submitIntake(request: Request, env: Env): Promise<Response> {
     const offer = await introductionOffer(env, application);
     const mailSent = await sendConfirmation(env, application).catch(() => false);
     if (wantsJson(request)) return json({ confirmationMessage: confirmationMessage(mailSent), introduction: offer }, 200);
-    return completionPage(env, mailSent, offer);
+    return completionPage(env, confirmationMessage(mailSent), offer);
   } catch {
     return formError(request, env, 503, RETRY_MESSAGE, { id, values });
   }

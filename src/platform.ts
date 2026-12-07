@@ -15,6 +15,7 @@ export interface Env {
   COMPANY_VAT?: string;
   CONTACT_EMAIL?: string;
   CV_INBOX?: string;
+  INTAKE_EMAIL_ONLY?: string;
   PRIVACY_TEXT?: string;
   AGREEMENT_TERMS?: string;
   AGREEMENT_WITHDRAWAL?: string;

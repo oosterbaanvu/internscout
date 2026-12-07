@@ -17,6 +17,9 @@ async function route(request: Request, env: Env): Promise<Response> {
   const intakeRoute = pathname === "/aanmelden" || pathname.startsWith("/aanmelden/kennismaken/");
 
   try {
+    if (env.INTAKE_EMAIL_ONLY === "true" && (privateRoute || pathname.startsWith("/aanmelden/kennismaken/"))) {
+      return missingPage(env, 404, true);
+    }
     if (privateRoute) return await handleWorkflow(request, env) ?? missingPage(env, 404, true);
     if (intakeRoute) return await handleIntake(request, env);
     if (!allowRead) return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
@@ -66,6 +69,7 @@ export default {
   },
 
   async scheduled(_controller, env) {
+    if (env.INTAKE_EMAIL_ONLY === "true") return;
     const results = await Promise.allSettled([
       runWorkflowCron(env),
       sendPendingIntakeConfirmations(env),

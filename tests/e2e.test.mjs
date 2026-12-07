@@ -86,7 +86,7 @@ async function gmailWebApp(sendEmail) {
   });
 }
 
-async function setup(context, overrides = {}) {
+async function setup(context, overrides = {}, { migrate = true } = {}) {
   const { outputFiles: [bundle] } = await build({
     absWorkingDir: root,
     entryPoints: ['src/index.ts'],
@@ -158,7 +158,7 @@ async function setup(context, overrides = {}) {
   context.after(() => runtime.dispose());
   const db = await runtime.getD1Database('DB');
   const migrations = (await readdir(join(root, 'migrations'))).filter((file) => file.endsWith('.sql')).sort();
-  for (const migration of migrations) {
+  for (const migration of migrate ? migrations : []) {
     const sql = await readFile(join(root, 'migrations', migration), 'utf8');
     await db.batch(unstable_splitSqlQuery(sql).map((statement) => db.prepare(statement)));
   }
@@ -415,6 +415,23 @@ test('Gmail receives the CV and application once, even if its first receipt is l
   assert.equal(confirmation.name, 'InternScout');
   assert.match(confirmation.body, /€50/);
   assert.equal(confirmation.attachments, undefined);
+});
+
+test('email-only intake works with an empty database and sends only the CV email', async (context) => {
+  const runtime = await setup(context, {
+    INTAKE_EMAIL_ONLY: 'true',
+    GMAIL_WEB_APP_URL: gmailUrl,
+    GMAIL_WEB_APP_SECRET: gmailSecret,
+  }, { migrate: false });
+  const hidden = hiddenFields(await expectStatus(await runtime.request('/aanmelden'), 200));
+  const submit = () => runtime.request('/aanmelden', { method: 'POST', body: intakeBody(hidden) });
+  runtime.failedRecipients.add(cvInbox);
+  await expectStatus(await submit(), 503);
+  assert.match(await expectStatus(await submit(), 200), /nemen per mail contact met je op/);
+  assert.equal(runtime.emails.length, 1);
+  assert.equal(runtime.emails[0].to, cvInbox);
+  assert.equal(runtime.emails[0].attachments[0].bytes.toString(), fixturePdf());
+  await runtime.cron();
 });
 
 test('the Gmail web app rejects an unsigned mail request', async () => {

@@ -26,6 +26,7 @@
     "enabled": false
   },
   "vars": {
+    "INTAKE_EMAIL_ONLY": "true",
     "PAID_ENABLED": "false",
     "INTRO_ENABLED": "false"
   }

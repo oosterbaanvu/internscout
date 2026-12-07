@@ -143,13 +143,13 @@ export function confirmationMessage(sent: boolean): string {
   return sent ? 'We hebben je een bevestigingsmail gestuurd.' : 'We konden de bevestigingsmail nog niet verzenden. Je aanvraag is wel opgeslagen.';
 }
 
-export function completionPage(env: Env, mailSent: boolean, offer: IntroductionOffer | null): Response {
+export function completionPage(env: Env, message: string, offer: IntroductionOffer | null): Response {
   return page({
     title: 'Aanvraag ontvangen', env, privatePage: true, styles: ['/intake.css'],
     body: `<div class="container intake-message"><section class="intake-success panel">
       <h1>Je aanvraag is ontvangen.</h1>
       <p>Wij bekijken je cv en aanmelding.</p>
-      <p>${confirmationMessage(mailSent)}</p>
+      <p>${escapeHtml(message)}</p>
       ${offer ? `<p><a class="text-link" href="${escapeHtml(offer.href)}">${escapeHtml(offer.label)}</a></p>` : ''}
       <a class="text-link" href="/">Terug naar de startpagina</a>
     </section></div>`,

@@ -1,6 +1,6 @@
 # InternScout
 
-Een Nederlandstalige zoekdienst voor opleidingsgebonden stages, onderzoeksstages en afstudeeropdrachten. De site draait op één Cloudflare Worker met Static Assets en D1 voor aanvragen en zoekopdrachten. Het formulier mailt de aanmelding met het cv naar de ingestelde inbox. De student krijgt automatisch een bevestiging met uitleg over de aanpak en kosten.
+Een Nederlandstalige zoekdienst voor opleidingsgebonden stages, onderzoeksstages en afstudeeropdrachten. De site draait op één Cloudflare Worker met Static Assets en D1 voor aanvragen en zoekopdrachten. Het formulier mailt de aanmelding met het cv naar de ingestelde inbox. Op de live site staat `INTAKE_EMAIL_ONLY=true`. Het formulier stuurt de aanmelding dan rechtstreeks naar de inbox en InternScout antwoordt zelf. Voor deze modus zijn geen D1-migraties nodig. De D1-workflow kan worden ingeschakeld met `INTAKE_EMAIL_ONLY=false`.
 
 ## Lokaal draaien
 
@@ -56,7 +56,7 @@ Voor eventuele eerder in R2 ontvangen cv’s kan een bestaande private bucket op
    | `CV_INBOX` | Text | `contactinternscout@gmail.com` |
    | `CONTACT_EMAIL` | Text | `contactinternscout@gmail.com` voor de contactlink op de site |
 
-   Laat `MAIL_REPLY_TO` leeg of vul het Gmail-adres in. Gmail verstuurt de mails vanuit het Google-account dat de webapp publiceerde. Stuur jezelf een testaanmelding met een eigen tweede e-mailadres en een test-pdf. Controleer beide inboxen.
+   Laat `MAIL_REPLY_TO` leeg of vul het Gmail-adres in. Gmail verstuurt de mails vanuit het Google-account dat de webapp publiceerde. Stuur jezelf een testaanmelding met een eigen tweede e-mailadres en een test-pdf. Controleer of de aanvraag en de pdf in de InternScout-inbox aankomen. Met de D1-workflow aan kun je ook de automatische bevestiging in de tweede inbox testen.
 
 Op Windows kun je de sleutel in PowerShell maken als OpenSSL niet beschikbaar is.
 
