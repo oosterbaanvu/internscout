@@ -426,7 +426,7 @@ test('email-only intake forwards optional questions and the CV to the public con
   const home = await expectStatus(await runtime.request('/'), 200);
   assert.ok(home.includes('href="/contact">Contact</a>'));
   assert.ok(!home.includes(cvInbox));
-  assert.match(home, /Bevestig per mail dat je nog zoekt[\s\S]*Wij gaan voor je zoeken/);
+  assert.match(home, /Ontvang een bevestigingsmail[\s\S]*Wij gaan voor je zoeken/);
   const signupPage = await expectStatus(await runtime.request('/aanmelden'), 200);
   assert.match(signupPage, /Deel je cv en vertel wat je zoekt\.<\/p>/);
   assert.match(signupPage, /Waar heb je al gesolliciteerd\?/);
