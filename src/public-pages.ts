@@ -31,7 +31,7 @@ export function home(env: Env) {
               <span>Totaal bij een stage via ons, inclusief gesprekskosten</span>
               <details class="price-example" data-price-example>
                 <summary aria-label="Uitleg over gesprekskosten"><span aria-hidden="true">i</span></summary>
-                <p>Maak €5 over om je eerste sollicitatiegesprek bij een bedrijf vrij te geven. Elk volgend gesprek bij hetzelfde bedrijf is gratis. Die €5 telt mee voor het totaal van €50 als je via ons een stage aanneemt.</p>
+                <p>Betaal €5 om je eerste sollicitatiegesprek bij een bedrijf vrij te geven. Elk volgend gesprek bij hetzelfde bedrijf is gratis. Die €5 telt mee voor het totaal van €50 als je via ons een stage aanneemt. Heb je bij twee verschillende bedrijven een gesprek gehad en neem je via ons een stage aan? Dan heb je al €10 betaald en betaal je nog €40.</p>
               </details>
             </dd></div>
           </dl>
@@ -45,7 +45,7 @@ export function home(env: Env) {
             <li><h3>Deel je cv en vertel wat je zoekt</h3></li>
             <li><h3>Ontvang een bevestigingsmail</h3><p>We sturen je een mail met informatie over je aanmelding en de volgende stappen.</p></li>
             <li><h3>Wij gaan voor je zoeken</h3></li>
-            <li><h3>Hopelijk hebben we snel een sollicitatiegesprek voor je</h3><p>Jij beslist of je het gesprek wilt. Voor je eerste gesprek bij dat bedrijf maak je eerst €5 over.</p><p><a class="text-link" href="/je-sollicitatiegesprek">Bereid je gesprek voor</a></p></li>
+            <li><h3>Hopelijk hebben we snel een sollicitatiegesprek voor je</h3><p>Jij beslist of je het gesprek wilt. Voor je eerste gesprek bij dat bedrijf betaal je vooraf €5.</p><p><a class="text-link" href="/je-sollicitatiegesprek">Bereid je gesprek voor</a></p></li>
           </ol>
         </div>
       </section>
