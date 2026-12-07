@@ -40,7 +40,8 @@ export const fields: ReadonlyArray<ReadonlyArray<Field>> = [
     { name: 'max_travel_minutes', label: 'Maximale enkele reistijd (minuten)', type: 'number' },
     { name: 'motivation', label: 'Waar zou je tijdens je stage of afstudeeropdracht graag aan werken?', type: 'textarea', maxLength: 3000, wide: true },
     { name: 'education_requirements', label: 'Eisen vanuit je opleiding', type: 'textarea', maxLength: 2000, optional: true },
-    { name: 'current_applications', label: 'Lopende sollicitaties', type: 'textarea', maxLength: 2000, optional: true },
+    { name: 'current_applications', label: 'Waar heb je al gesolliciteerd?', type: 'textarea', maxLength: 2000, optional: true },
+    { name: 'questions', label: 'Heb je nog vragen?', type: 'textarea', maxLength: 2000, optional: true, wide: true },
   ],
 ];
 
@@ -100,7 +101,7 @@ export function intakePage(env: Env, state: FormState = {}): Response {
     body: `<div class="container intake-layout">
       <header class="page-intro intake-intro">
         <h1>Aanmelden</h1>
-        <p>Deel je cv en vertel wat je zoekt. We sturen je daarna per mail hoe we je kunnen helpen en wat het kost.</p>
+        <p>Deel je cv en vertel wat je zoekt.</p>
       </header>
       <div class="intake-content">
         <form class="intake-form" action="/aanmelden" method="post" enctype="multipart/form-data" data-intake-form data-error-step="${errorStep}">

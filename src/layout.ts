@@ -14,6 +14,12 @@ interface PageOptions {
 
 export const intakeLabel = "Aanmelden";
 
+export function contactHref(env: Env): string {
+  const inbox = [env.CV_INBOX, env.CONTACT_EMAIL].map(value => value?.trim())
+    .find(value => value && /^[^@\s,<>;]+@[^@\s,<>;]+\.[^@\s,<>;]+$/.test(value));
+  return inbox ? `mailto:${encodeURIComponent(inbox).replace("%40", "@")}` : "";
+}
+
 function wordmark() {
   return `<a class="wordmark" href="/" aria-label="InternScout, voorpagina">
     <span class="brand-mark" aria-hidden="true"><i></i><i></i></span>
@@ -34,6 +40,7 @@ function publicHeader(active: PageOptions["active"]) {
 }
 
 function publicFooter(env: Env) {
+  const contact = contactHref(env);
   const identity = [
     env.COMPANY_NAME && env.COMPANY_NAME !== "InternScout" ? env.COMPANY_NAME : "",
     env.COMPANY_ADDRESS,
@@ -49,7 +56,7 @@ function publicFooter(env: Env) {
       <nav class="footer-nav" aria-label="Informatie">
         <a href="/ervaringen">Ervaringen</a>
         <a href="/privacy">Privacy</a>
-        ${env.CONTACT_EMAIL ? `<a href="mailto:${escapeHtml(env.CONTACT_EMAIL)}">Contact</a>` : ""}
+        ${contact ? `<a href="${escapeHtml(contact)}">Contact</a>` : ""}
       </nav>
     </div>
   </footer>`;

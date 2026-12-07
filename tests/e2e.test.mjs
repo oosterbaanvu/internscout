@@ -417,19 +417,34 @@ test('Gmail receives the CV and application once, even if its first receipt is l
   assert.equal(confirmation.attachments, undefined);
 });
 
-test('email-only intake works with an empty database and sends only the CV email', async (context) => {
+test('email-only intake forwards optional questions and the CV to the public contact inbox', async (context) => {
   const runtime = await setup(context, {
     INTAKE_EMAIL_ONLY: 'true',
     GMAIL_WEB_APP_URL: gmailUrl,
     GMAIL_WEB_APP_SECRET: gmailSecret,
   }, { migrate: false });
-  const hidden = hiddenFields(await expectStatus(await runtime.request('/aanmelden'), 200));
-  const submit = () => runtime.request('/aanmelden', { method: 'POST', body: intakeBody(hidden) });
+  const home = await expectStatus(await runtime.request('/'), 200);
+  assert.ok(home.includes(`href="mailto:${cvInbox}">Contact</a>`));
+  assert.doesNotMatch(home, /mailto:contact@example\.test/);
+  assert.match(home, /Maak kennis met een van onze medewerkers[\s\S]*Wij gaan voor je zoeken/);
+  const signupPage = await expectStatus(await runtime.request('/aanmelden'), 200);
+  assert.match(signupPage, /Deel je cv en vertel wat je zoekt\.<\/p>/);
+  assert.match(signupPage, /Waar heb je al gesolliciteerd\?/);
+  assert.match(signupPage, /Heb je nog vragen\?/);
+  const hidden = hiddenFields(signupPage);
+  const question = 'Kan ik eerst even kennismaken via de chat?';
+  const submit = (questions = question) => runtime.request('/aanmelden', {
+    method: 'POST',
+    body: intakeBody(hidden, { questions }),
+  });
+  await expectStatus(await submit('x'.repeat(2001)), 422);
+  assert.equal(runtime.mailAttempts.length, 0);
   runtime.failedRecipients.add(cvInbox);
   await expectStatus(await submit(), 503);
   assert.match(await expectStatus(await submit(), 200), /nemen per mail contact met je op/);
   assert.equal(runtime.emails.length, 1);
   assert.equal(runtime.emails[0].to, cvInbox);
+  assert.ok(runtime.emails[0].body.includes(`Heb je nog vragen?\n${question}`));
   assert.equal(runtime.emails[0].attachments[0].bytes.toString(), fixturePdf());
   await runtime.cron();
 });

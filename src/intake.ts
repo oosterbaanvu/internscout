@@ -85,6 +85,8 @@ function validateFields(data: FormData): { values: FieldValues; errors: FieldVal
   for (const field of fields.flat()) {
     if (field.type === 'file') continue;
     const value = formString(data, field.name);
+    // Keep retries of existing applications stable when the new field is empty.
+    if (field.name === 'questions' && !value) continue;
     values[field.name] = value.slice(0, (field.maxLength ?? 40) + 1);
     if (!value) {
       if (!field.optional) errors[field.name] = 'Vul dit veld in.';
