@@ -1,6 +1,6 @@
 # InternScout
 
-Een Nederlandstalige zoekdienst voor opleidingsgebonden stages, onderzoeksstages en afstudeeropdrachten. De site draait op één Cloudflare Worker met Static Assets, D1 voor aanvragen en zoekopdrachten, een private R2-bucket voor cv's en Resend voor zakelijke e-mail.
+Een Nederlandstalige zoekdienst voor opleidingsgebonden stages, onderzoeksstages en afstudeeropdrachten. De site draait op één Cloudflare Worker met Static Assets, D1 voor aanvragen en zoekopdrachten en Resend voor zakelijke e-mail. Het aanmeldformulier verstuurt het cv als bijlage naar de zakelijke inbox.
 
 ## Lokaal draaien
 
@@ -12,7 +12,7 @@ npm run db:local
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). Neem plaatselijke instellingen over uit `.dev.vars.example` naar `.dev.vars`. Zet daarin een geldige Resend-sleutel en afzender om echt te mailen. De geautomatiseerde test gebruikt een onderschepte maildienst binnen de testruntime. De app heeft zelf geen teststand voor beheerlogin of succesvolle mail.
+Open [http://localhost:3000](http://localhost:3000). Neem plaatselijke instellingen over uit `.dev.vars.example` naar `.dev.vars`. Zet daarin een geldige Resend-sleutel, een geverifieerde afzender en je ontvangstadres `CV_INBOX` om echt te mailen. De geautomatiseerde test gebruikt een onderschepte maildienst binnen de testruntime. De app heeft zelf geen teststand voor beheerlogin of succesvolle mail.
 
 ```sh
 npm run check
@@ -24,10 +24,10 @@ De build bundelt de Worker zonder publicatie. Start de geplande taak in lokale o
 
 ## Instellingen voor livegang
 
-1. Maak in je Cloudflare-account een D1-database en een R2-bucket aan. Vul het D1-ID en de werkelijke namen in `wrangler.jsonc` in. Houd R2 privé door de openbare ontwikkel-URL en openbare domeinen uit te laten. Het beheer downloadt cv's via de Worker.
+1. Maak in je Cloudflare-account een D1-database aan. Vul het D1-ID en de databanknaam in `wrangler.jsonc` in. D1 bewaart de aanvragen. De pdf gaat naar je zakelijke inbox.
 2. Configureer je eigen HTTPS-domein als Custom Domain in `wrangler.jsonc` met `"routes": [{ "pattern": "jouw-echte-domein.nl", "custom_domain": true }]`. Zet `SITE_URL` op dezelfde HTTPS-origin. Het standaarddomein `workers.dev` en publieke preview-URL's staan in de configuratie uit.
-3. Maak in Cloudflare Zero Trust een zelfgehoste Access-app voor `/beheer` en de onderliggende paden, inclusief cv-downloads. Stel een `Allow`-beleid in voor de eigen beheeraccounts. Geef de Worker het teamdomein (bijv. `https://jouwteam.cloudflareaccess.com`), de Audience (`ACCESS_AUD`) en e-mailadressen (`ADMIN_EMAILS`, kommagescheiden). De Worker controleert de handtekening van het Access-token, de uitgever, de vervaldatum, de Audience en het beheeradres.
-4. Verifieer je eigen verzenddomein in Resend, stel `MAIL_FROM` in en voeg `RESEND_API_KEY` toe als Worker-secret. Gebruik de zakelijke mailbox als `MAIL_REPLY_TO` of `CONTACT_EMAIL`, zodat antwoorden daar terechtkomen. Controleer ontvangst en antwoordadres met een testaanvraag.
+3. Maak in Cloudflare Zero Trust een zelfgehoste Access-app voor `/beheer` en de onderliggende paden. Stel een `Allow`-beleid in voor de eigen beheeraccounts. Geef de Worker het teamdomein (bijv. `https://jouwteam.cloudflareaccess.com`), de Audience (`ACCESS_AUD`) en e-mailadressen (`ADMIN_EMAILS`, kommagescheiden). De Worker controleert de handtekening van het Access-token, de uitgever, de vervaldatum, de Audience en het beheeradres.
+4. Verifieer je eigen verzenddomein in Resend, stel `MAIL_FROM` in en voeg `RESEND_API_KEY` toe als Worker-secret. Voeg onder **Settings → Variables and Secrets** ook `CV_INBOX` toe met het zakelijke adres dat de cv’s moet ontvangen. Gebruik de zakelijke mailbox als `MAIL_REPLY_TO` of `CONTACT_EMAIL`, zodat antwoorden daar terechtkomen. Controleer de pdf-bijlage en de bevestiging aan de student met een testaanvraag.
 5. Vul de echte handelsnaam, het adres, het KvK-nummer, een eventueel toepasselijk btw-nummer, de contactinformatie en de privacytekst in. Stel de gepubliceerde privacytekst in op het feitelijke proces voor aanvragen, cv's en bedrijfscontact.
 6. Pas de migraties toe op de bedoelde database. Publiceer vervolgens handmatig op het ingestelde domein wanneer je de instellingen hebt gecontroleerd.
 
@@ -36,9 +36,11 @@ npx wrangler d1 migrations apply DB --remote
 npx wrangler deploy
 ```
 
-Gebruik voor openbare productie-instellingen `vars` in `wrangler.jsonc` of behoud bewust dashboard-instellingen met Wrangler `keep_vars`. Zet `RESEND_API_KEY` en `LINK_SIGNING_SECRET` als secrets in Cloudflare. Configureer persoonlijke overeenkomstteksten buiten de openbare repository via Worker-instellingen of secrets. Voeg `.dev.vars` en sleutels nooit aan Git toe. De Worker-cron verwerkt wachtende verzendingen en geplande gespreksopvolging iedere 15 minuten.
+Dashboardvariabelen worden bij deploy behouden met Wrangler `keep_vars`. Zet `RESEND_API_KEY` en `LINK_SIGNING_SECRET` als secrets in Cloudflare. Configureer persoonlijke overeenkomstteksten buiten de openbare repository via Worker-instellingen of secrets. Voeg `.dev.vars` en sleutels nooit aan Git toe. De Worker-cron verwerkt wachtende verzendingen en geplande gespreksopvolging iedere 15 minuten.
 
-[Cloudflare D1-migraties](https://developers.cloudflare.com/d1/reference/migrations/) · [Private R2-instellingen](https://developers.cloudflare.com/r2/buckets/public-buckets/) · [Cloudflare Access voor een Worker](https://developers.cloudflare.com/workers/configuration/cloudflare-access/) · [Resend-domeinen](https://resend.com/docs/dashboard/domains/introduction)
+[Cloudflare D1-migraties](https://developers.cloudflare.com/d1/reference/migrations/) · [Cloudflare Access voor een Worker](https://developers.cloudflare.com/workers/configuration/cloudflare-access/) · [Resend-domeinen](https://resend.com/docs/dashboard/domains/introduction)
+
+Voor eventuele eerder in R2 ontvangen cv’s kan een bestaande private bucket optioneel worden gekoppeld als `CVS`. Nieuwe cv’s gaan altijd naar de ingestelde inbox.
 
 ## Vrijblijvende aanvragen en betaalde zoekopdrachten
 

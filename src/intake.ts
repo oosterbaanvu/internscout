@@ -1,6 +1,6 @@
 import { fields, intakePage, introductionPage, completionPage, confirmationMessage, MAX_CV_BYTES, type FieldValues, type IntroductionOffer } from './intake-pages';
 import { APPLICATION_EXPLANATION } from './pricing';
-import { hashToken, isSameOrigin, publicSiteUrl, sendMail, type Env } from './platform';
+import { EMAILED_CV_PREFIX, hashToken, isSameOrigin, publicSiteUrl, sendMail, type Env } from './platform';
 
 const MAX_INTAKE_BYTES = MAX_CV_BYTES + 512 * 1024;
 const INTRO_VALIDITY_MS = 30 * 24 * 60 * 60 * 1000;
@@ -9,6 +9,7 @@ const MAIL_LEASE_MS = 2 * 60 * 1000;
 const MAIL_RETRY_DELAY_MS = 10 * 60 * 1000;
 const SUBMISSION_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const INTRO_PATH = '/aanmelden/kennismaken/';
+const CV_RETRY_MESSAGE = 'Je cv kon nog niet worden verstuurd. Je kunt het met dezelfde gegevens opnieuw proberen.';
 const RETRY_MESSAGE = 'Het versturen is tijdelijk niet gelukt. Controleer je verbinding en probeer het opnieuw.';
 
 interface StoredApplication {
@@ -238,6 +239,16 @@ export async function sendPendingIntakeConfirmations(env: Env): Promise<void> {
   await Promise.allSettled(results.map(application => sendConfirmation(env, application)));
 }
 
+function pdfAttachment(bytes: ArrayBuffer): string {
+  const view = new Uint8Array(bytes);
+  const chunkSize = 16 * 1024;
+  let binary = '';
+  for (let offset = 0; offset < view.length; offset += chunkSize) {
+    binary += String.fromCharCode(...view.subarray(offset, offset + chunkSize));
+  }
+  return btoa(binary);
+}
+
 async function submitIntake(request: Request, env: Env): Promise<Response> {
   if (!isSameOrigin(request, env)) return formError(request, env, 403, 'Open het formulier op InternScout en probeer het opnieuw.');
   let data: FormData;
@@ -257,7 +268,7 @@ async function submitIntake(request: Request, env: Env): Promise<Response> {
   try {
     const cvHash = await sha256(cv.bytes);
     const payloadHash = await hashToken(JSON.stringify([values, cvHash, cv.filename]));
-    const cvKey = `applications/${id}/cv.pdf`;
+    const cvKey = `${EMAILED_CV_PREFIX}${id}`;
     await env.DB.prepare(`
       INSERT INTO applications (id, created_at, payload_sha256, name, email, study_program, institution, education_level, linkedin_url,
         cv_key, cv_filename, cv_sha256, placement_type, subject, start_period, duration, region, transport, max_travel_minutes,
@@ -269,8 +280,8 @@ async function submitIntake(request: Request, env: Env): Promise<Response> {
       values.duration, values.region, values.transport, Number(values.max_travel_minutes), values.education_requirements || null,
       values.current_applications || null, values.motivation).run();
 
-    const existing = await env.DB.prepare('SELECT payload_sha256, stored_at FROM applications WHERE id = ?').bind(id)
-      .first<{ payload_sha256: string; stored_at: string | null }>();
+    const existing = await env.DB.prepare('SELECT payload_sha256, stored_at, created_at FROM applications WHERE id = ?').bind(id)
+      .first<{ payload_sha256: string; stored_at: string | null; created_at: string }>();
     if (existing?.payload_sha256 !== payloadHash) {
       const message = 'Deze aanvraag is al eerder verstuurd. Je kunt je gewijzigde gegevens als een nieuwe aanvraag versturen.';
       const newId = crypto.randomUUID();
@@ -278,9 +289,30 @@ async function submitIntake(request: Request, env: Env): Promise<Response> {
       return formError(request, env, 409, message, { id: newId, values });
     }
     if (!existing.stored_at) {
-      // Concurrent retries use the same immutable object key only after proving the bytes and metadata match.
-      await env.CVS.put(cvKey, cv.bytes, { httpMetadata: { contentType: 'application/pdf', cacheControl: 'private, no-store' } });
-      await env.DB.prepare('UPDATE applications SET stored_at = ? WHERE id = ? AND stored_at IS NULL').bind(new Date().toISOString(), id).run();
+      const inbox = env.CV_INBOX?.trim();
+      if (!inbox || !/^[^@\s,<>]+@[^@\s,<>]+\.[^@\s,<>]+$/.test(inbox)) {
+        return formError(request, env, 503, 'Aanmelden is tijdelijk niet beschikbaar. Probeer het later opnieuw.', { id, values });
+      }
+      // Only retry while Resend still guarantees deduplication for this submission.
+      if (Date.now() - Date.parse(existing.created_at) > MAIL_RETRY_WINDOW_MS) {
+        return formError(request, env, 503, 'We kunnen niet meer controleren of je cv is aangekomen. Neem contact op met InternScout voordat je opnieuw een aanvraag doet.', { id, values });
+      }
+      try {
+        await sendMail(env, {
+          to: inbox,
+          subject: `Cv bij aanmelding ${id} · InternScout`,
+          text: `Bijgevoegd is het cv van ${values.name} (${values.email}).
+Aanvraagnummer ${id}
+
+Je vindt de rest van de aanmelding in het beheer van InternScout.`,
+          attachments: [{ filename: cv.filename, content: pdfAttachment(cv.bytes) }],
+          idempotencyKey: `cv-${id}`,
+        });
+      } catch {
+        return formError(request, env, 503, CV_RETRY_MESSAGE, { id, values });
+      }
+      await env.DB.prepare('UPDATE applications SET stored_at = ?, cv_key = ? WHERE id = ? AND stored_at IS NULL')
+        .bind(new Date().toISOString(), cvKey, id).run();
     }
     const application = await contactData(env, id);
     if (!application) return formError(request, env, 503, RETRY_MESSAGE, { id, values });

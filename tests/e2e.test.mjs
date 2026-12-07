@@ -17,6 +17,8 @@ const keyId = 'internscout-test-key';
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const jwk = { ...publicKey.export({ format: 'jwk' }), kid: keyId, alg: 'RS256', use: 'sig' };
 
+const cvInbox = 'cv@example.test';
+
 const bindings = {
   SITE_URL: site,
   PAID_ENABLED: 'true',
@@ -31,6 +33,7 @@ const bindings = {
   AGREEMENT_WITHDRAWAL: 'Bedenktijdtekst voor deze geautomatiseerde test.',
   AGREEMENT_VERSION: 'test-1',
   MAIL_FROM: 'InternScout <stage@example.test>',
+  CV_INBOX: cvInbox,
   RESEND_API_KEY: 're_test_fixture',
   ACCESS_TEAM_DOMAIN: new URL(accessIssuer).hostname,
   ACCESS_AUD: audience,
@@ -78,7 +81,6 @@ async function setup(context, overrides = {}) {
     compatibilityDate: '2025-11-18',
     bindings: { ...bindings, ...overrides },
     d1Databases: ['DB'],
-    r2Buckets: ['CVS'],
     assets: {
       directory: join(root, 'public'),
       binding: 'ASSETS',
@@ -118,7 +120,6 @@ async function setup(context, overrides = {}) {
   return {
     runtime,
     db,
-    bucket: await runtime.getR2Bucket('CVS'),
     emails,
     mailAttempts,
     failedRecipients,
@@ -296,16 +297,25 @@ test('intake validates the PDF, retains the same submission, retries mail, and w
   await expectStatus(await submit({ placement_type: 'traineeship' }), [400, 422]);
   await expectStatus(await submit({}, fixturePdf(), 'https://extern.example'), [400, 403]);
   assert.equal(await runtime.db.prepare('SELECT COUNT(*) AS count FROM applications').first('count'), 0);
-  assert.deepEqual((await runtime.bucket.list()).objects, []);
   assert.equal(runtime.mailAttempts.length, 0);
+
+  runtime.failedRecipients.add(cvInbox);
+  await expectStatus(await submit(), 503);
+  assert.equal(await runtime.db.prepare('SELECT stored_at FROM applications').first('stored_at'), null);
+  assert.equal(runtime.emails.length, 0, 'No student confirmation if the CV could not be sent');
 
   runtime.failedRecipients.add(email);
   const initialReceipt = await expectStatus(await submit(), [200, 201, 202]);
   const [stored] = (await runtime.db.prepare('SELECT * FROM applications').all()).results;
   assert.ok(stored.stored_at, `Savings were not reported correctly: ${initialReceipt}`);
   assert.equal(stored.email_sent_at, null, 'A failed provider call is not a successful mail delivery');
-  assert.equal(runtime.mailAttempts.length, 1);
-  assert.equal(runtime.emails.length, 0);
+  assert.equal(runtime.mailAttempts.length, 3);
+  assert.equal(runtime.emails.length, 1);
+  const forwardedCv = runtime.emails[0];
+  assert.deepEqual(forwardedCv.recipients, [cvInbox]);
+  assert.equal(forwardedCv.attachments[0].filename, 'student-test.pdf');
+  assert.equal(Buffer.from(forwardedCv.attachments[0].content, 'base64').toString(), fixturePdf());
+  assert.equal(runtime.mailAttempts[0].key, runtime.mailAttempts[1].key);
 
   await expectStatus(await submit(), [200, 201, 202]);
   await runtime.db.prepare('UPDATE applications SET email_next_attempt_at = ? WHERE id = ?')
@@ -313,10 +323,10 @@ test('intake validates the PDF, retains the same submission, retries mail, and w
   await runtime.cron();
   await runtime.cron();
   assert.equal(await runtime.db.prepare('SELECT COUNT(*) AS count FROM applications').first('count'), 1);
-  assert.equal((await runtime.bucket.list()).objects.length, 1);
-  assert.equal(runtime.emails.length, 1);
-  assert.equal(runtime.mailAttempts.length, 2);
-  assert.equal(runtime.mailAttempts[0].key, runtime.mailAttempts[1].key);
+  assert.equal(runtime.emails.length, 2);
+  assert.equal(runtime.mailAttempts.length, 4);
+  assert.equal(runtime.mailAttempts[2].key, runtime.mailAttempts[3].key);
+  assert.equal(runtime.emails.find(mail => mail.recipients.includes(email)).attachments, undefined);
 
   const intro = linkedPath(runtime.emails, /https:\/\/internscout\.example\/aanmelden\/kennismaken\/[A-Za-z0-9_.-]+/, email);
   const introPage = await expectStatus(await runtime.request(intro), 200);
@@ -338,12 +348,12 @@ test('authenticated intake-to-agreement workflow, safe follow-up, and capped bil
   assert.equal(stored.education_level, 'Mbo 4');
   const email = stored.email;
   const applicationId = stored.id;
-  assert.equal((await runtime.bucket.list()).objects.length, 1);
-  assert.match(runtime.emails[0].text, /InternScout/);
-  assert.match(runtime.emails[0].text, /één keer €5 per bedrijf, na je eerste sollicitatiegesprek/i);
-  assert.match(runtime.emails[0].text, /Neem je vervolgens via ons een stage aan, dan komt daar €40 bij/);
+  const confirmationMail = runtime.emails.find(mail => mail.recipients.includes(email));
+  assert.match(confirmationMail.text, /InternScout/);
+  assert.match(confirmationMail.text, /één keer €5 per bedrijf, na je eerste sollicitatiegesprek/i);
+  assert.match(confirmationMail.text, /Neem je vervolgens via ons een stage aan, dan komt daar €40 bij/);
   await expectStatus(await submit(), [200, 201, 202]);
-  assert.equal(runtime.emails.length, 1, 'A duplicate registration cannot resend confirmation');
+  assert.equal(runtime.emails.length, 2, 'A duplicate registration cannot resend the CV or confirmation');
   assert.equal(await runtime.db.prepare('SELECT COUNT(*) AS count FROM applications').first('count'), 1);
 
   const rejected = [401, 403, 404];
@@ -354,15 +364,12 @@ test('authenticated intake-to-agreement workflow, safe follow-up, and capped bil
   await expectStatus(await runtime.request('/beheer', { token: accessToken({ exp: Math.floor(Date.now() / 1000) - 30 }) }), rejected);
   const admin = await expectStatus(await runtime.request('/beheer', { admin: true }), 200);
   assert.match(admin, /Data en toegankelijkheid/);
-  assert.match(admin, /Download cv/);
+  assert.match(admin, /Het cv is per mail verstuurd/);
+  assert.doesNotMatch(admin, /Download cv/);
 
   const cvPath = `/beheer/cv/${applicationId}`;
   await expectStatus(await runtime.request(cvPath), rejected);
-  const cv = await runtime.request(cvPath, { admin: true });
-  assert.equal(cv.headers.get('content-type'), 'application/pdf');
-  assert.match(cv.headers.get('cache-control') ?? '', /no-store/i);
-  assert.match(cv.headers.get('content-disposition') ?? '', /attachment/i);
-  assert.equal(await expectStatus(cv, 200), fixturePdf());
+  await expectStatus(await runtime.request(cvPath, { admin: true }), 404);
   const home = await expectStatus(await runtime.request('/'), 200);
   assert.ok(!home.includes(email) && !home.includes(stored.name) && !home.includes(stored.cv_key));
   assert.deepEqual([...home.matchAll(/<dt>(€\d+)<\/dt>/g)].map(([, price]) => price), ['€0', '€5', '€50']);

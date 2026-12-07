@@ -1,6 +1,6 @@
 export interface Env {
   DB: D1Database;
-  CVS: R2Bucket;
+  CVS?: R2Bucket;
   ASSETS: Fetcher;
   SITE_URL?: string;
   TRUSTPILOT_REVIEW_URL?: string;
@@ -14,6 +14,7 @@ export interface Env {
   COMPANY_KVK?: string;
   COMPANY_VAT?: string;
   CONTACT_EMAIL?: string;
+  CV_INBOX?: string;
   PRIVACY_TEXT?: string;
   AGREEMENT_TERMS?: string;
   AGREEMENT_WITHDRAWAL?: string;
@@ -68,11 +69,14 @@ export function isSameOrigin(request: Request, env?: Env): boolean {
   return origin === new URL(request.url).origin || Boolean(env && origin === publicSiteUrl(env)?.origin);
 }
 
+export const EMAILED_CV_PREFIX = "mail/";
+
 interface Mail {
   to: string;
   subject: string;
   text: string;
   idempotencyKey: string;
+  attachments?: { filename: string; content: string }[];
 }
 
 export async function sendMail(env: Env, mail: Mail): Promise<void> {
@@ -93,6 +97,7 @@ export async function sendMail(env: Env, mail: Mail): Promise<void> {
         to: [mail.to],
         subject: mail.subject,
         text: mail.text,
+        attachments: mail.attachments,
         reply_to: env.MAIL_REPLY_TO || env.CONTACT_EMAIL || undefined,
       }),
       redirect: 'manual',

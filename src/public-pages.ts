@@ -121,7 +121,7 @@ export function privacy(env: Env) {
     env,
     body: `<section class="container content-page">
       <header class="page-intro"><h1>Privacy</h1></header>
-      <div class="prose">${policy || `<p>Wij gebruiken je aanvraaggegevens en je cv om je aanvraag te beoordelen en contact met je op te nemen. Je cv is afgeschermd voor onbevoegde bezoekers.</p>
+      <div class="prose">${policy || `<p>Wij gebruiken je aanvraaggegevens en je cv om je aanvraag te beoordelen en contact met je op te nemen. We ontvangen je cv als bijlage in onze zakelijke inbox.</p>
         <p>Voorafgaand aan een eventuele zoekopdracht lees je welke gegevens wij namens jou met passende organisaties mogen delen.</p>`}</div>
     </section>`,
   });

@@ -1,7 +1,7 @@
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { getBalance, saveBalance } from './billing';
 import { page } from './layout';
-import { createToken, hashToken, isSameOrigin, publicSiteUrl, sendMail } from './platform';
+import { EMAILED_CV_PREFIX, createToken, hashToken, isSameOrigin, publicSiteUrl, sendMail } from './platform';
 import type { Env } from './platform';
 import { adminPage, agreementPage, conversationPage } from './workflow-pages';
 import type { AdminApplication, AdminPlace, Detail } from './workflow-pages';
@@ -551,7 +551,9 @@ async function getAdminApplications(env: Env): Promise<AdminApplication[]> {
     const agreement = agreementsByApp.get(app.id);
     const balance = agreement ? balancesByAgreement.get(agreement.id) : undefined;
     return {
-      id: app.id, name: app.name, email: app.email, cvUrl: `/beheer/cv/${app.id}`, details: appFields(app),
+      id: app.id, name: app.name, email: app.email, details: appFields(app),
+      cvInMailbox: app.cv_key.startsWith(EMAILED_CV_PREFIX),
+      cvUrl: env.CVS && !app.cv_key.startsWith(EMAILED_CV_PREFIX) ? `/beheer/cv/${app.id}` : undefined,
       createdAt: app.created_at, introductionRequestedAt: app.introduction_requested_at || undefined,
       agreement: agreementStatus(agreement, now, app), places: agreement ? places.get(agreement.id) || [] : [],
       dueCents: balance?.due_cents || 0, invoicedCents: balance?.invoiced_cents || 0,
@@ -716,7 +718,7 @@ async function adminMutation(env: Env, form: FormData, appId: string): Promise<s
 
 async function cvResponse(env: Env, id: string, method: string): Promise<Response> {
   const app = await applicant(env, id);
-  const cv = app ? await env.CVS.get(app.cv_key) : null;
+  const cv = app && env.CVS && !app.cv_key.startsWith(EMAILED_CV_PREFIX) ? await env.CVS.get(app.cv_key) : null;
   if (!app || !cv) return privatePage(env, 'Cv niet gevonden', '<section class="container content-page page-intro"><h1>Cv niet gevonden</h1><a href="/beheer">Terug naar beheer</a></section>', 404);
   const filename = encodeURIComponent(app.cv_filename).replace(/['()*]/g, character => `%${character.charCodeAt(0).toString(16).toUpperCase()}`);
   return new Response(method === 'HEAD' ? null : cv.body, { headers: {

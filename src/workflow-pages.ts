@@ -64,7 +64,8 @@ export interface AdminApplication {
   id: string;
   name: string;
   email: string;
-  cvUrl: string;
+  cvUrl?: string;
+  cvInMailbox: boolean;
   details: Detail[];
   createdAt?: string;
   introductionRequestedAt?: string;
@@ -410,7 +411,9 @@ export function adminPage(props: AdminPage): string {
             { label: 'Kennismaking gevraagd', value: dateLabel(item.introductionRequestedAt, true) },
             ...item.details,
           ])}
-          <p><a class="text-link" href="${safeAction(item.cvUrl)}">Download cv (pdf)</a></p>
+          ${item.cvUrl ? `<p><a class="text-link" href="${safeAction(item.cvUrl)}">Download cv (pdf)</a></p>`
+            : item.cvInMailbox ? `<p>Het cv is per mail verstuurd. Zoek op aanvraagnummer ${escapeHtml(item.id)}.</p>`
+              : '<p>Het cv staat in het eerdere bestandsarchief.</p>'}
         </section>
         ${agreementAdmin(item, props.csrf, props.paidEnabled)}
         ${item.agreement.status === 'accepted' ? placesAdmin(item, props.csrf) + balancesAdmin(item, props.csrf) : ''}

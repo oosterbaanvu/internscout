@@ -5,6 +5,7 @@
   "compatibility_date": "2025-11-18",
   "workers_dev": false,
   "preview_urls": false,
+  "keep_vars": true,
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
@@ -16,12 +17,6 @@
       "database_name": "db01",
       "database_id": "22612c6a-1e47-49cb-9a50-9fd4a7fe057a",
       "migrations_dir": "migrations"
-    }
-  ],
-  "r2_buckets": [
-    {
-      "binding": "CVS",
-      "bucket_name": "internscout-cvs"
     }
   ],
   "triggers": {

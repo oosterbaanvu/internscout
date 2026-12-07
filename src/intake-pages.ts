@@ -23,7 +23,7 @@ export const fields: ReadonlyArray<ReadonlyArray<Field>> = [
     { name: 'institution', label: 'Onderwijsinstelling', optional: true, maxLength: 160 },
     { name: 'level', label: 'Opleidingsniveau', optional: true, maxLength: 80 },
     { name: 'linkedin_url', label: 'LinkedIn-profiel', type: 'url', optional: true, maxLength: 300 },
-    { name: 'cv', label: 'Cv als pdf', type: 'file', wide: true, helper: 'Maximaal 5 MB. Je cv wordt privé opgeslagen.' },
+    { name: 'cv', label: 'Cv als pdf', type: 'file', wide: true, helper: 'Maximaal 5 MB. Je cv gaat naar onze zakelijke inbox.' },
   ],
   [
     { name: 'placement_type', label: 'Wat voor plek zoek je?', type: 'select', options: [
