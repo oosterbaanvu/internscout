@@ -13,9 +13,8 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "internscout",
-      // Vervang dit voorbeeld-ID bij het inrichten van productie.
-      "database_id": "00000000-0000-0000-0000-000000000001",
+      "database_name": "db01",
+      "database_id": "22612c6a-1e47-49cb-9a50-9fd4a7fe057a",
       "migrations_dir": "migrations"
     }
   ],
