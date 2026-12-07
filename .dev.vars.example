@@ -13,6 +13,9 @@ LINK_SIGNING_SECRET=""
 # Gebruik een eigen geverifieerd domein voor daadwerkelijke verzending via Resend.
 RESEND_API_KEY=""
 MAIL_FROM=""
+# Of gebruik een Apps Script-webapp vanuit de Gmail-account van InternScout.
+GMAIL_WEB_APP_URL=""
+GMAIL_WEB_APP_SECRET=""
 CV_INBOX=""
 MAIL_REPLY_TO=""
 CONTACT_EMAIL=""

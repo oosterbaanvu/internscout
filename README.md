@@ -1,6 +1,6 @@
 # InternScout
 
-Een Nederlandstalige zoekdienst voor opleidingsgebonden stages, onderzoeksstages en afstudeeropdrachten. De site draait op één Cloudflare Worker met Static Assets, D1 voor aanvragen en zoekopdrachten en Resend voor zakelijke e-mail. Het aanmeldformulier verstuurt het cv als bijlage naar de zakelijke inbox.
+Een Nederlandstalige zoekdienst voor opleidingsgebonden stages, onderzoeksstages en afstudeeropdrachten. De site draait op één Cloudflare Worker met Static Assets en D1 voor aanvragen en zoekopdrachten. Het formulier mailt de aanmelding met het cv naar de ingestelde inbox. De student krijgt automatisch een bevestiging met uitleg over de aanpak en kosten.
 
 ## Lokaal draaien
 
@@ -12,7 +12,7 @@ npm run db:local
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). Neem plaatselijke instellingen over uit `.dev.vars.example` naar `.dev.vars`. Zet daarin een geldige Resend-sleutel, een geverifieerde afzender en je ontvangstadres `CV_INBOX` om echt te mailen. De geautomatiseerde test gebruikt een onderschepte maildienst binnen de testruntime. De app heeft zelf geen teststand voor beheerlogin of succesvolle mail.
+Open [http://localhost:3000](http://localhost:3000). Neem plaatselijke instellingen over uit `.dev.vars.example` naar `.dev.vars`. Stel een Gmail-webapp of Resend in en vul je ontvangstadres `CV_INBOX` in om echt te mailen. De geautomatiseerde test gebruikt gesimuleerde maildiensten. De app heeft zelf geen teststand voor beheerlogin of succesvolle mail.
 
 ```sh
 npm run check
@@ -27,7 +27,7 @@ De build bundelt de Worker zonder publicatie. Start de geplande taak in lokale o
 1. Maak in je Cloudflare-account een D1-database aan. Vul het D1-ID en de databanknaam in `wrangler.jsonc` in. D1 bewaart de aanvragen. De pdf gaat naar je zakelijke inbox.
 2. De Worker is bereikbaar op zijn `workers.dev`-adres. Voor een eigen HTTPS-domein configureer je een Custom Domain in `wrangler.jsonc` met `"routes": [{ "pattern": "jouw-echte-domein.nl", "custom_domain": true }]`. Zet `SITE_URL` op het adres dat je wilt gebruiken in e-mails.
 3. Maak in Cloudflare Zero Trust een zelfgehoste Access-app voor `/beheer` en de onderliggende paden. Stel een `Allow`-beleid in voor de eigen beheeraccounts. Geef de Worker het teamdomein (bijv. `https://jouwteam.cloudflareaccess.com`), de Audience (`ACCESS_AUD`) en e-mailadressen (`ADMIN_EMAILS`, kommagescheiden). De Worker controleert de handtekening van het Access-token, de uitgever, de vervaldatum, de Audience en het beheeradres.
-4. Verifieer je eigen verzenddomein in Resend, stel `MAIL_FROM` in en voeg `RESEND_API_KEY` toe als Worker-secret. Voeg onder **Settings → Variables and Secrets** ook `CV_INBOX` toe met het zakelijke adres dat de cv’s moet ontvangen. Gebruik de zakelijke mailbox als `MAIL_REPLY_TO` of `CONTACT_EMAIL`, zodat antwoorden daar terechtkomen. Controleer de pdf-bijlage en de bevestiging aan de student met een testaanvraag.
+4. Stel [Gmail in](#mailen-via-gmail) of verifieer je eigen verzenddomein in Resend en stel `MAIL_FROM` en `RESEND_API_KEY` in. Voeg onder **Settings → Variables and Secrets** ook `CV_INBOX` toe met het adres dat de cv’s moet ontvangen. Controleer de pdf-bijlage en de bevestiging aan de student met een testaanvraag.
 5. Vul de echte handelsnaam, het adres, het KvK-nummer, een eventueel toepasselijk btw-nummer, de contactinformatie en de privacytekst in. Stel de gepubliceerde privacytekst in op het feitelijke proces voor aanvragen, cv's en bedrijfscontact.
 6. Pas de migraties toe op de bedoelde database. Publiceer vervolgens handmatig op het ingestelde domein wanneer je de instellingen hebt gecontroleerd.
 
@@ -41,6 +41,32 @@ Dashboardvariabelen worden bij deploy behouden met Wrangler `keep_vars`. Zet `RE
 [Cloudflare D1-migraties](https://developers.cloudflare.com/d1/reference/migrations/) · [Cloudflare Access voor een Worker](https://developers.cloudflare.com/workers/configuration/cloudflare-access/) · [Resend-domeinen](https://resend.com/docs/dashboard/domains/introduction)
 
 Voor eventuele eerder in R2 ontvangen cv’s kan een bestaande private bucket optioneel worden gekoppeld als `CVS`. Nieuwe cv’s gaan altijd naar de ingestelde inbox.
+
+## Mailen via Gmail
+
+1. Log in bij [Google Apps Script](https://script.google.com/home) als `contactinternscout@gmail.com`. Kies **New project**, vervang de inhoud van `Code.gs` door het [InternScout-mailscript](tools/gmail-relay.gs) en sla het project op.
+2. Maak een geheime sleutel met `openssl rand -hex 32`. Open in Apps Script **Project Settings** via het tandwiel en voeg onder **Script properties** `GMAIL_WEB_APP_SECRET` toe met die sleutel als waarde.
+3. Kies **Deploy → New deployment → Web app**. Stel **Execute as** in op **Me** en **Who has access** op **Anyone**. Autoriseer de toegang om e-mail te versturen. Kopieer de webapp-URL die eindigt op `/exec`. Het script controleert de handtekening van Cloudflare vóór het een mail verstuurt.
+4. Ga in Cloudflare naar **Workers & Pages → internscout → Settings → Variables and Secrets**. Voeg onderstaande instellingen toe en publiceer de gewijzigde instellingen.
+
+   | Naam | Type | Waarde |
+   | --- | --- | --- |
+   | `GMAIL_WEB_APP_URL` | Text | De gekopieerde `/exec`-URL |
+   | `GMAIL_WEB_APP_SECRET` | Secret | Dezelfde sleutel als in Apps Script |
+   | `CV_INBOX` | Text | `contactinternscout@gmail.com` |
+   | `CONTACT_EMAIL` | Text | `contactinternscout@gmail.com` voor de contactlink op de site |
+
+   Laat `MAIL_REPLY_TO` leeg of vul het Gmail-adres in. Gmail verstuurt de mails vanuit het Google-account dat de webapp publiceerde. Stuur jezelf een testaanmelding met een eigen tweede e-mailadres en een test-pdf. Controleer beide inboxen.
+
+Op Windows kun je de sleutel in PowerShell maken als OpenSSL niet beschikbaar is.
+
+```powershell
+$bytes = New-Object byte[] 32
+[System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+($bytes | ForEach-Object { $_.ToString('x2') }) -join ''
+```
+
+Bewaar de sleutel alleen in Apps Script en als Cloudflare-secret. Google staat via Apps Script voor een gratis Gmail-account 100 ontvangers per dag toe. Iedere volledig afgehandelde aanmelding gebruikt twee ontvangers. [Google Apps Script-limieten](https://developers.google.com/apps-script/guides/services/quotas)
 
 ## Vrijblijvende aanvragen en betaalde zoekopdrachten
 

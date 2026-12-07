@@ -1,6 +1,6 @@
 import { fields, intakePage, introductionPage, completionPage, confirmationMessage, MAX_CV_BYTES, type FieldValues, type IntroductionOffer } from './intake-pages';
 import { APPLICATION_EXPLANATION } from './pricing';
-import { EMAILED_CV_PREFIX, hashToken, isSameOrigin, publicSiteUrl, sendMail, type Env } from './platform';
+import { EMAILED_CV_PREFIX, hashToken, isSameOrigin, mailConfigured, publicSiteUrl, sendMail, type Env } from './platform';
 
 const MAX_INTAKE_BYTES = MAX_CV_BYTES + 512 * 1024;
 const INTRO_VALIDITY_MS = 30 * 24 * 60 * 60 * 1000;
@@ -92,7 +92,7 @@ function validateFields(data: FormData): { values: FieldValues; errors: FieldVal
       errors[field.name] = `Gebruik maximaal ${field.maxLength} tekens.`;
     } else if (field.options && !field.options.some(([option]) => option === value)) {
       errors[field.name] = 'Kies een optie uit de lijst.';
-    } else if (field.type === 'email' && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value)) {
+    } else if (field.type === 'email' && !/^[^@\s,<>;]+@[^@\s,<>;]+\.[^@\s,<>;]+$/.test(value)) {
       errors[field.name] = 'Vul een geldig e-mailadres in.';
     } else if (field.type === 'url' && !validLinkedInUrl(value)) {
       errors[field.name] = 'Vul een geldige LinkedIn-link in die begint met https://.';
@@ -186,7 +186,7 @@ async function contactData(env: Env, id: string): Promise<StoredApplication | nu
 
 async function sendConfirmation(env: Env, application: StoredApplication): Promise<boolean> {
   if (application.email_sent_at) return true;
-  if (!env.RESEND_API_KEY || !env.MAIL_FROM) return false;
+  if (!mailConfigured(env)) return false;
   const now = new Date();
   const nowIso = now.toISOString();
   const lease = new Date(now.getTime() + MAIL_LEASE_MS).toISOString();
@@ -224,7 +224,7 @@ async function sendConfirmation(env: Env, application: StoredApplication): Promi
 }
 
 export async function sendPendingIntakeConfirmations(env: Env): Promise<void> {
-  if (!env.RESEND_API_KEY || !env.MAIL_FROM) return;
+  if (!mailConfigured(env)) return;
   const now = new Date();
   const nowIso = now.toISOString();
   const retryLimit = new Date(now.getTime() - MAIL_RETRY_WINDOW_MS).toISOString();
@@ -247,6 +247,16 @@ function pdfAttachment(bytes: ArrayBuffer): string {
     binary += String.fromCharCode(...view.subarray(offset, offset + chunkSize));
   }
   return btoa(binary);
+}
+
+function cvMailBody(id: string, values: FieldValues): string {
+  const details = fields.flat().flatMap(({ name, label, options }) => {
+    const value = values[name];
+    if (!value) return [];
+    const displayValue = options?.find(([key]) => key === value)?.[1] ?? value;
+    return [`${label}\n${displayValue}`];
+  });
+  return [`Nieuwe aanmelding ${id}. Het cv zit in de bijlage.`, ...details].join('\n\n');
 }
 
 async function submitIntake(request: Request, env: Env): Promise<Response> {
@@ -290,10 +300,10 @@ async function submitIntake(request: Request, env: Env): Promise<Response> {
     }
     if (!existing.stored_at) {
       const inbox = env.CV_INBOX?.trim();
-      if (!inbox || !/^[^@\s,<>]+@[^@\s,<>]+\.[^@\s,<>]+$/.test(inbox)) {
+      if (!inbox || !/^[^@\s,<>;]+@[^@\s,<>;]+\.[^@\s,<>;]+$/.test(inbox)) {
         return formError(request, env, 503, 'Aanmelden is tijdelijk niet beschikbaar. Probeer het later opnieuw.', { id, values });
       }
-      // Only retry while Resend still guarantees deduplication for this submission.
+      // Only retry within the mail provider's deduplication window.
       if (Date.now() - Date.parse(existing.created_at) > MAIL_RETRY_WINDOW_MS) {
         return formError(request, env, 503, 'We kunnen niet meer controleren of je cv is aangekomen. Neem contact op met InternScout voordat je opnieuw een aanvraag doet.', { id, values });
       }
@@ -301,10 +311,7 @@ async function submitIntake(request: Request, env: Env): Promise<Response> {
         await sendMail(env, {
           to: inbox,
           subject: `Cv bij aanmelding ${id} · InternScout`,
-          text: `Bijgevoegd is het cv van ${values.name} (${values.email}).
-Aanvraagnummer ${id}
-
-Je vindt de rest van de aanmelding in het beheer van InternScout.`,
+          text: cvMailBody(id, values),
           attachments: [{ filename: cv.filename, content: pdfAttachment(cv.bytes) }],
           idempotencyKey: `cv-${id}`,
         });

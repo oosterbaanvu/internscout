@@ -22,6 +22,8 @@ export interface Env {
   ACCESS_TEAM_DOMAIN?: string;
   ACCESS_AUD?: string;
   ADMIN_EMAILS?: string;
+  GMAIL_WEB_APP_URL?: string;
+  GMAIL_WEB_APP_SECRET?: string;
   RESEND_API_KEY?: string;
   MAIL_FROM?: string;
   MAIL_REPLY_TO?: string;
@@ -79,12 +81,51 @@ interface Mail {
   attachments?: { filename: string; content: string }[];
 }
 
+const gmailWebApp = /^https:\/\/script\.google\.com\/macros\/s\/[a-zA-Z0-9_-]+\/exec$/;
+
+export function mailConfigured(env: Env): boolean {
+  if (env.GMAIL_WEB_APP_URL?.trim() || env.GMAIL_WEB_APP_SECRET?.trim()) {
+    return gmailWebApp.test(env.GMAIL_WEB_APP_URL?.trim() ?? '') && /^[a-f0-9]{64}$/.test(env.GMAIL_WEB_APP_SECRET ?? '');
+  }
+  return Boolean(env.RESEND_API_KEY?.trim() && env.MAIL_FROM?.trim());
+}
+
+async function sendGmail(url: string, secret: string, mail: Mail, replyTo?: string): Promise<boolean> {
+  const timestamp = String(Date.now());
+  const payload = JSON.stringify({ ...mail, replyTo });
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const digest = new Uint8Array(await crypto.subtle.sign('HMAC', key, encoder.encode(`${timestamp}\n${payload}`)));
+  const signature = Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  const signal = AbortSignal.timeout(20000);
+  let response = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ timestamp, payload, signature }),
+    redirect: 'manual',
+    signal,
+  });
+
+  // Apps Script serves ContentService results from a one-time URL on a separate host.
+  if (response.status === 302 || response.status === 303) {
+    const location = new URL(response.headers.get('Location') ?? '');
+    if (location.origin !== 'https://script.googleusercontent.com' || location.pathname !== '/macros/echo' || location.username || location.password) return false;
+    response = await fetch(location, { redirect: 'manual', signal });
+  }
+  return response.ok && (await response.json<{ ok?: unknown }>())?.ok === true;
+}
+
 export async function sendMail(env: Env, mail: Mail): Promise<void> {
-  if (!env.RESEND_API_KEY?.trim() || !env.MAIL_FROM?.trim()) {
+  if (!mailConfigured(env)) {
     throw new Error('De maildienst is niet ingesteld.');
   }
 
   try {
+    const gmailUrl = env.GMAIL_WEB_APP_URL?.trim();
+    if (gmailUrl && env.GMAIL_WEB_APP_SECRET) {
+      if (await sendGmail(gmailUrl, env.GMAIL_WEB_APP_SECRET, mail, env.MAIL_REPLY_TO || undefined)) return;
+      throw new Error('Gmail-verzending onbevestigd.');
+    }
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {

@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { generateKeyPairSync, sign } from 'node:crypto';
+import { createHash, createHmac, generateKeyPairSync, sign } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { runInNewContext } from 'node:vm';
 import { build } from 'esbuild';
 import { convertV4MiniflareOptions, FormData, Miniflare, Response } from 'miniflare';
 import { unstable_splitSqlQuery } from 'wrangler';
@@ -18,6 +19,9 @@ const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 20
 const jwk = { ...publicKey.export({ format: 'jwk' }), kid: keyId, alg: 'RS256', use: 'sig' };
 
 const cvInbox = 'cv@example.test';
+const gmailUrl = 'https://script.google.com/macros/s/test-deployment/exec';
+const gmailResultUrl = 'https://script.googleusercontent.com/macros/echo';
+const gmailSecret = 'ab'.repeat(32);
 
 const bindings = {
   SITE_URL: site,
@@ -58,6 +62,30 @@ function accessToken(changes = {}) {
   return `${encoded}.${sign('sha256', Buffer.from(encoded), privateKey).toString('base64url')}`;
 }
 
+async function gmailWebApp(sendEmail) {
+  const properties = new Map([['GMAIL_WEB_APP_SECRET', gmailSecret]]);
+  const source = await readFile(join(root, 'tools/gmail-relay.gs'), 'utf8');
+  return runInNewContext(`${source}\ndoPost`, {
+    PropertiesService: { getScriptProperties: () => ({
+      getProperty: (key) => properties.get(key),
+      getProperties: () => Object.fromEntries(properties),
+      setProperty: (key, value) => properties.set(key, value),
+      deleteProperty: (key) => properties.delete(key),
+    }) },
+    Utilities: {
+      Charset: { UTF_8: 'utf8' },
+      DigestAlgorithm: { SHA_256: 'sha256' },
+      computeHmacSha256Signature: (value, key) => [...createHmac('sha256', key).update(value).digest()],
+      computeDigest: (algorithm, value) => [...createHash(algorithm).update(value).digest()],
+      base64Decode: (value) => Buffer.from(value, 'base64'),
+      newBlob: (bytes, type, filename) => ({ bytes, type, filename }),
+    },
+    LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
+    MailApp: { getRemainingDailyQuota: () => 100, sendEmail },
+    ContentService: { createTextOutput: (body) => ({ setMimeType: () => body }), MimeType: { JSON: 'json' } },
+  });
+}
+
 async function setup(context, overrides = {}) {
   const { outputFiles: [bundle] } = await build({
     absWorkingDir: root,
@@ -73,6 +101,8 @@ async function setup(context, overrides = {}) {
   const emails = [];
   const mailAttempts = [];
   const failedRecipients = new Set();
+  const gmailResults = new Map();
+  const gmail = overrides.GMAIL_WEB_APP_URL ? await gmailWebApp((mail) => emails.push(mail)) : null;
   const validAdminToken = accessToken();
   const runtime = new Miniflare(convertV4MiniflareOptions({
     name: 'internscout-e2e',
@@ -92,6 +122,22 @@ async function setup(context, overrides = {}) {
     outboundService: async (request) => {
       if (request.url === `${accessIssuer}/cdn-cgi/access/certs`) {
         return Response.json({ keys: [jwk], public_cert: { kid: keyId, cert: '' }, public_certs: [] });
+      }
+      if (gmail && request.url === gmailUrl && request.method === 'POST') {
+        const contents = await request.text();
+        const mail = JSON.parse(JSON.parse(contents).payload);
+        const result = gmail({ postData: { contents } });
+        mailAttempts.push(mail);
+        const location = `${gmailResultUrl}?receipt=${mailAttempts.length}`;
+        gmailResults.set(location, failedRecipients.delete(mail.to) ? new Response('Temporary failure', { status: 503 }) : new Response(result));
+        return new Response(null, { status: 302, headers: { Location: location } });
+      }
+      if (gmailResults.has(request.url)) {
+        assert.equal(request.method, 'GET');
+        assert.equal(await request.text(), '', 'The signed payload must never be forwarded to the result URL');
+        const result = gmailResults.get(request.url);
+        gmailResults.delete(request.url);
+        return result;
       }
       if (request.url === 'https://api.resend.com/emails' && request.method === 'POST') {
         assert.equal(request.headers.get('authorization'), 'Bearer re_test_fixture');
@@ -339,6 +385,44 @@ test('intake validates the PDF, retains the same submission, retries mail, and w
   assert.match(admin, /betaalde opdrachtflow is uitgeschakeld/i);
   assert.doesNotMatch(admin, /Mail de opdrachtbevestiging/);
   assert.equal(await runtime.db.prepare('SELECT COUNT(*) AS count FROM agreements').first('count'), 0);
+});
+
+test('Gmail receives the CV and application once, even if its first receipt is lost', async (context) => {
+  const runtime = await setup(context, {
+    GMAIL_WEB_APP_URL: gmailUrl,
+    GMAIL_WEB_APP_SECRET: gmailSecret,
+    RESEND_API_KEY: '',
+    MAIL_FROM: '',
+  });
+  const hidden = hiddenFields(await expectStatus(await runtime.request('/aanmelden'), 200));
+  const submit = () => runtime.request('/aanmelden', { method: 'POST', body: intakeBody(hidden) });
+  runtime.failedRecipients.add(cvInbox);
+  await expectStatus(await submit(), 503);
+  assert.equal(runtime.emails.length, 1);
+  assert.equal(await runtime.db.prepare('SELECT stored_at FROM applications').first('stored_at'), null);
+
+  await expectStatus(await submit(), 200);
+  await expectStatus(await submit(), 200);
+  assert.equal(runtime.mailAttempts.length, 3);
+  assert.equal(runtime.mailAttempts[0].idempotencyKey, runtime.mailAttempts[1].idempotencyKey);
+  const [cv, confirmation] = runtime.emails;
+  assert.equal(runtime.emails.length, 2);
+  assert.equal(cv.to, cvInbox);
+  assert.equal(cv.attachments[0].filename, 'student-test.pdf');
+  assert.equal(cv.attachments[0].bytes.toString(), fixturePdf());
+  assert.match(cv.body, /Richting of onderwerp\nData en toegankelijkheid/);
+  assert.equal(confirmation.to, 'student@example.test');
+  assert.equal(confirmation.name, 'InternScout');
+  assert.match(confirmation.body, /€50/);
+  assert.equal(confirmation.attachments, undefined);
+});
+
+test('the Gmail web app rejects an unsigned mail request', async () => {
+  const gmail = await gmailWebApp(() => assert.fail('Unsigned request reached Gmail'));
+  const timestamp = String(Date.now());
+  const payload = JSON.stringify({ to: cvInbox, subject: 'Test', text: 'Test', idempotencyKey: 'test' });
+  const contents = JSON.stringify({ timestamp, payload, signature: '0'.repeat(64) });
+  assert.equal(gmail({ postData: { contents } }), '{"ok":false}');
 });
 
 test('authenticated intake-to-agreement workflow, safe follow-up, and capped billing', async (context) => {

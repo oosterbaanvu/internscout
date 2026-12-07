@@ -1,7 +1,7 @@
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { getBalance, saveBalance } from './billing';
 import { page } from './layout';
-import { EMAILED_CV_PREFIX, createToken, hashToken, isSameOrigin, publicSiteUrl, sendMail } from './platform';
+import { EMAILED_CV_PREFIX, createToken, hashToken, isSameOrigin, mailConfigured, publicSiteUrl, sendMail } from './platform';
 import type { Env } from './platform';
 import { adminPage, agreementPage, conversationPage } from './workflow-pages';
 import type { AdminApplication, AdminPlace, Detail } from './workflow-pages';
@@ -138,7 +138,7 @@ function appFields(app: Applicant): Detail[] {
 function agreementConfiguration(env: Env): Omit<Snapshot, 'profile'> | null {
   const { COMPANY_NAME, COMPANY_ADDRESS, COMPANY_KVK, COMPANY_VAT, CONTACT_EMAIL, PRIVACY_TEXT,
     AGREEMENT_TERMS, AGREEMENT_WITHDRAWAL, AGREEMENT_VERSION } = env;
-  if (env.PAID_ENABLED !== 'true' || !publicSiteUrl(env) || !env.MAIL_FROM?.trim() || !env.RESEND_API_KEY?.trim() ||
+  if (env.PAID_ENABLED !== 'true' || !publicSiteUrl(env) || !mailConfigured(env) ||
       !COMPANY_NAME?.trim() || !COMPANY_ADDRESS?.trim() || !COMPANY_KVK?.trim() ||
       !CONTACT_EMAIL || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(CONTACT_EMAIL) ||
       !PRIVACY_TEXT?.trim() || !AGREEMENT_TERMS?.trim() || !AGREEMENT_WITHDRAWAL?.trim() || !AGREEMENT_VERSION?.trim()) return null;
@@ -813,7 +813,7 @@ export async function runWorkflowCron(env: Env): Promise<void> {
     WHERE sent_at IS NULL AND cancelled_at IS NULL AND failed_at IS NULL AND created_at < ?
       AND (lease_until IS NULL OR lease_until <= ?)`).bind(now, addTime(now, -mailRetryWindow), now).run();
   const base = publicSiteUrl(env);
-  if (!base || !env.MAIL_FROM || !env.RESEND_API_KEY) return;
+  if (!base || !mailConfigured(env)) return;
   await queueFollowups(env, base);
   await deliverMail(env);
 }
