@@ -424,9 +424,9 @@ test('email-only intake forwards optional questions and the CV to the public con
     GMAIL_WEB_APP_SECRET: gmailSecret,
   }, { migrate: false });
   const home = await expectStatus(await runtime.request('/'), 200);
-  assert.ok(home.includes(`href="mailto:${cvInbox}">Contact</a>`));
-  assert.doesNotMatch(home, /mailto:contact@example\.test/);
-  assert.match(home, /Maak kennis met een van onze medewerkers[\s\S]*Wij gaan voor je zoeken/);
+  assert.ok(home.includes('href="/contact">Contact</a>'));
+  assert.ok(!home.includes(cvInbox));
+  assert.match(home, /Bevestig per mail dat je nog zoekt[\s\S]*Wij gaan voor je zoeken/);
   const signupPage = await expectStatus(await runtime.request('/aanmelden'), 200);
   assert.match(signupPage, /Deel je cv en vertel wat je zoekt\.<\/p>/);
   assert.match(signupPage, /Waar heb je al gesolliciteerd\?/);
@@ -447,6 +447,37 @@ test('email-only intake forwards optional questions and the CV to the public con
   assert.ok(runtime.emails[0].body.includes(`Heb je nog vragen?\n${question}`));
   assert.equal(runtime.emails[0].attachments[0].bytes.toString(), fixturePdf());
   await runtime.cron();
+});
+
+test('contact sends a single message to the private inbox and lets the owner reply', async (context) => {
+  const runtime = await setup(context, {
+    INTAKE_EMAIL_ONLY: 'true',
+    GMAIL_WEB_APP_URL: gmailUrl,
+    GMAIL_WEB_APP_SECRET: gmailSecret,
+  }, { migrate: false });
+  const form = await expectStatus(await runtime.request('/contact'), 200);
+  assert.ok(!form.includes(cvInbox));
+  assert.match(form, /Je e-mailadres/);
+  assert.match(form, /Je bericht/);
+  const email = 'visitor@example.test';
+  const message = 'Kan ik me ook aanmelden voor een onderzoeksstage?';
+  const body = { ...hiddenFields(form), email, message, to: 'another-recipient@example.test' };
+  await expectStatus(await runtime.request('/contact', { method: 'POST', body, origin: 'https://extern.example' }), 403);
+  await expectStatus(await runtime.request('/contact', { method: 'POST', body: { ...body, email: 'ongeldig' } }), 422);
+  await expectStatus(await runtime.request('/contact', { method: 'POST', body: { ...body, website: 'ingevuld' } }), 422);
+  assert.equal(runtime.mailAttempts.length, 0);
+
+  runtime.failedRecipients.add(cvInbox);
+  const failed = await expectStatus(await runtime.request('/contact', { method: 'POST', body }), 503);
+  assert.ok(failed.includes(message));
+  assert.ok(!failed.includes(cvInbox));
+  const success = await expectStatus(await runtime.request('/contact', { method: 'POST', body }), 200);
+  assert.match(success, /Je bericht is verstuurd\./);
+  assert.ok(!success.includes(cvInbox));
+  assert.equal(runtime.emails.length, 1);
+  assert.equal(runtime.emails[0].to, cvInbox);
+  assert.equal(runtime.emails[0].replyTo, email);
+  assert.ok(runtime.emails[0].body.includes(message));
 });
 
 test('the Gmail web app rejects an unsigned mail request', async () => {

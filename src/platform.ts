@@ -74,11 +74,21 @@ export function isSameOrigin(request: Request, env?: Env): boolean {
 
 export const EMAILED_CV_PREFIX = "mail/";
 
+export function emailAddress(value?: string | null): string | null {
+  const address = value?.trim();
+  return address && address.length <= 254 && /^[^@\s,<>;]+@[^@\s,<>;]+\.[^@\s,<>;]+$/.test(address) ? address : null;
+}
+
+export function contactInbox(env: Env): string | null {
+  return emailAddress(env.CV_INBOX) ?? emailAddress(env.CONTACT_EMAIL);
+}
+
 interface Mail {
   to: string;
   subject: string;
   text: string;
   idempotencyKey: string;
+  replyTo?: string;
   attachments?: { filename: string; content: string }[];
 }
 
@@ -124,7 +134,7 @@ export async function sendMail(env: Env, mail: Mail): Promise<void> {
   try {
     const gmailUrl = env.GMAIL_WEB_APP_URL?.trim();
     if (gmailUrl && env.GMAIL_WEB_APP_SECRET) {
-      if (await sendGmail(gmailUrl, env.GMAIL_WEB_APP_SECRET, mail, env.MAIL_REPLY_TO || undefined)) return;
+      if (await sendGmail(gmailUrl, env.GMAIL_WEB_APP_SECRET, mail, mail.replyTo || env.MAIL_REPLY_TO || undefined)) return;
       throw new Error('Gmail-verzending onbevestigd.');
     }
     const response = await fetch('https://api.resend.com/emails', {
@@ -140,7 +150,7 @@ export async function sendMail(env: Env, mail: Mail): Promise<void> {
         subject: mail.subject,
         text: mail.text,
         attachments: mail.attachments,
-        reply_to: env.MAIL_REPLY_TO || env.CONTACT_EMAIL || undefined,
+        reply_to: mail.replyTo || env.MAIL_REPLY_TO || env.CONTACT_EMAIL || undefined,
       }),
       redirect: 'manual',
       signal: AbortSignal.timeout(8000),

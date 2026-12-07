@@ -1,12 +1,11 @@
 import { publicPhoto, publishedExperiences } from "./experiences";
-import { contactHref, intakeLabel, page } from "./layout";
-import { escapeHtml, type Env } from "./platform";
+import { intakeLabel, page } from "./layout";
+import { contactInbox, escapeHtml, type Env } from "./platform";
 
 const arrow = '<span class="arrow" aria-hidden="true">→</span>';
 
 export function home(env: Env) {
   const latest = publishedExperiences[0];
-  const contact = contactHref(env);
   return page({
     title: "InternScout",
     description: "InternScout zoekt stages, afstudeeropdrachten en onderzoeksplekken en regelt sollicitatiegesprekken voor je.",
@@ -19,7 +18,7 @@ export function home(env: Env) {
           <p class="hero-lead">Vertel ons wat je zoekt. Wij vinden passende bedrijven, sturen je sollicitatie en regelen gesprekken voor je.</p>
           <div class="hero-actions">
             <a class="button button--primary" href="/aanmelden">${intakeLabel}</a>
-            ${contact ? `<a class="button button--primary button--secondary" href="${escapeHtml(contact)}">Contact</a>` : ""}
+            ${contactInbox(env) ? '<a class="button button--primary button--secondary" href="/contact">Contact</a>' : ""}
             <button type="button" class="hero-rotation-toggle" data-hero-rotation hidden></button>
           </div>
         </div>
@@ -44,7 +43,7 @@ export function home(env: Env) {
           <h2 id="werkwijze">Zo werkt InternScout</h2>
           <ol class="steps-list" role="list">
             <li><h3>Deel je cv en vertel wat je zoekt</h3></li>
-            <li><h3>Maak kennis met een van onze medewerkers</h3><p>Dat kan via een videogesprek of via de chat.</p></li>
+            <li><h3>Bevestig per mail dat je nog zoekt</h3><p>We vragen of je nog een stage zoekt en of we voor je aan de slag mogen.</p></li>
             <li><h3>Wij gaan voor je zoeken</h3></li>
             <li><h3>Hopelijk hebben we snel een sollicitatiegesprek voor je</h3><p>Jij beslist of je op de uitnodiging ingaat.</p><p><a class="text-link" href="/je-sollicitatiegesprek">Bereid je gesprek voor</a></p></li>
           </ol>

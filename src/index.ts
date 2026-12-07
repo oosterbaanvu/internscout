@@ -1,3 +1,4 @@
+import { handleContact } from "./contact";
 import { publishedPhotoPaths } from "./experiences";
 import { handleIntake, sendPendingIntakeConfirmations } from "./intake";
 import type { Env } from "./platform";
@@ -22,6 +23,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     }
     if (privateRoute) return await handleWorkflow(request, env) ?? missingPage(env, 404, true);
     if (intakeRoute) return await handleIntake(request, env);
+    if (pathname === "/contact") return await handleContact(request, env);
     if (!allowRead) return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
 
     switch (pathname) {
@@ -37,6 +39,7 @@ async function route(request: Request, env: Env): Promise<Response> {
       case "/je-sollicitatiegesprek/":
       case "/privacy/":
       case "/aanmelden/":
+      case "/contact/":
         return new Response(null, { status: 308, headers: { Location: pathname.slice(0, -1) } });
       case "/favicon.ico":
         return new Response(null, { status: 204 });
