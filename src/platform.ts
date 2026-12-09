@@ -6,9 +6,8 @@ export interface Env {
   TRUSTPILOT_REVIEW_URL?: string;
   GOOGLE_REVIEW_URL?: string;
   PAID_ENABLED?: string;
-  INTRO_ENABLED?: string;
-  INTRO_BOOKING_URL?: string;
-  LINK_SIGNING_SECRET?: string;
+  PAYMENT_IBAN?: string;
+  PAYMENT_NAME?: string;
   COMPANY_NAME?: string;
   COMPANY_ADDRESS?: string;
   COMPANY_KVK?: string;
@@ -73,6 +72,20 @@ export function isSameOrigin(request: Request, env?: Env): boolean {
 }
 
 export const EMAILED_CV_PREFIX = "mail/";
+
+export function firstName(name: string): string {
+  return name.trim().split(/\s+/)[0] || name;
+}
+
+export function httpsUrl(value?: string | null): string | null {
+  if (!value?.trim()) return null;
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === 'https:' && !url.username && !url.password ? url.href : null;
+  } catch {
+    return null;
+  }
+}
 
 export function emailAddress(value?: string | null): string | null {
   const address = value?.trim();

@@ -163,6 +163,42 @@
 .workflow-conversation { padding-block-start: .65rem; border-top: 1px solid var(--line); }
 .workflow-conversation .workflow-disclosure { border-bottom: 0; }
 
+.workflow-section ul { margin: 0; padding-inline-start: 1.2rem; }
+.workflow-section li + li { margin-top: .3rem; }
+.workflow-list-title { margin-top: 2.2rem; font-size: clamp(1.3rem, 2.4vw, 1.6rem); letter-spacing: -.03em; }
+.workflow-contact { font-weight: 650; }
+
+.workflow-stats dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
+  gap: 1px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--line);
+  overflow: hidden;
+}
+.workflow-stats dl > div { padding: .8rem .95rem; background: var(--white); }
+.workflow-stats dt { color: var(--muted); font-size: .82rem; }
+.workflow-stats dd { margin-top: .15rem; font-size: 1.35rem; font-weight: 750; letter-spacing: -.02em; }
+
+.workflow-actions { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
+.workflow-actions form { margin: 0; }
+.workflow-pricing + .workflow-actions { margin-top: 1.25rem; }
+.button--small { min-height: 38px; padding: .4rem .75rem; font-size: .9rem; }
+.workflow-status { font-weight: 750; color: var(--ink); }
+.workflow-interview { display: grid; gap: .4rem; padding-top: .65rem; border-top: 1px solid var(--line); }
+.workflow-interview .workflow-disclosure { border-bottom: 0; }
+.workflow-survey { padding: .6rem .8rem; border-radius: var(--radius); background: var(--pale); }
+.workflow-scale { display: flex; gap: 1.2rem; flex-wrap: wrap; }
+
+.workflow-table-wrap { width: 100%; overflow-x: auto; }
+.workflow-table { width: 100%; border-collapse: collapse; font-size: .94rem; }
+.workflow-table th, .workflow-table td { padding: .5rem .6rem .5rem 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.workflow-table th { color: var(--muted); font-size: .82rem; font-weight: 700; }
+.workflow-table small { color: var(--muted); }
+.workflow-inline { display: flex; gap: .4rem; align-items: center; margin: 0; }
+.workflow-inline select { min-height: 38px; padding: .3rem .4rem; border: 1px solid #8995ac; border-radius: var(--radius); background: var(--white); color: var(--ink); }
+
 @media (max-width: 36rem) {
   .workflow-details > div { grid-template-columns: 1fr; gap: .14rem; }
   .workflow-columns { grid-template-columns: 1fr; }

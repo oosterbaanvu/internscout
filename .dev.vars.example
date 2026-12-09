@@ -4,11 +4,11 @@ SITE_URL="http://localhost:3000"
 # Optioneel. Voeg alleen openbare, officiële reviewlinks toe.
 TRUSTPILOT_REVIEW_URL=""
 GOOGLE_REVIEW_URL=""
+# Zet op "true" zodra de afspraken (AGREEMENT_*) en bedrijfsgegevens zijn ingevuld.
 PAID_ENABLED="false"
-INTRO_ENABLED="false"
-INTRO_BOOKING_URL=""
-# Willekeurige geheime tekenreeks van minstens 32 tekens bij kennismaken zonder boekingslink.
-LINK_SIGNING_SECRET=""
+# Optioneel: voor betaalinstructies als je geen betaallink per gesprek invult.
+PAYMENT_IBAN=""
+PAYMENT_NAME=""
 
 # Gebruik een eigen geverifieerd domein voor daadwerkelijke verzending via Resend.
 RESEND_API_KEY=""

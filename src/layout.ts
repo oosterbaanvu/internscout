@@ -1,3 +1,4 @@
+import { publishedExperiences } from "./experiences";
 import { contactInbox, escapeHtml, type Env } from "./platform";
 
 interface PageOptions {
@@ -26,7 +27,7 @@ function publicHeader(active: PageOptions["active"]) {
     <div class="container header-inner">
       ${wordmark()}
       <nav class="site-nav" aria-label="Hoofdnavigatie">
-        <a class="nav-link" href="/ervaringen"${active === "experience" ? ' aria-current="page"' : ""}>Ervaringen</a>
+        ${publishedExperiences.length ? `<a class="nav-link" href="/ervaringen"${active === "experience" ? ' aria-current="page"' : ""}>Ervaringen</a>` : ""}
         <a class="button button--nav" href="/aanmelden"${active === "intake" ? ' aria-current="page"' : ""}>${intakeLabel}</a>
       </nav>
     </div>
@@ -47,7 +48,8 @@ function publicFooter(env: Env) {
         ${identity.length ? `<p class="footer-company">${identity.map(escapeHtml).join(" · ")}</p>` : ""}
       </div>
       <nav class="footer-nav" aria-label="Informatie">
-        <a href="/ervaringen">Ervaringen</a>
+        ${publishedExperiences.length ? '<a href="/ervaringen">Ervaringen</a>' : ""}
+        <a href="/je-sollicitatiegesprek">Sollicitatietips</a>
         <a href="/privacy">Privacy</a>
         ${contactInbox(env) ? '<a href="/contact">Contact</a>' : ""}
       </nav>

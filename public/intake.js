@@ -9,8 +9,6 @@ if (form) {
   const backButton = form.querySelector('[data-intake-back]');
   const success = document.querySelector('[data-intake-success]');
   const confirmation = success.querySelector('[data-confirmation-message]');
-  const introRow = success.querySelector('[data-introduction-row]');
-  const introLink = success.querySelector('[data-introduction-link]');
   const initialSubmitText = submitButton.textContent.trim();
   const maximumCvBytes = 5 * 1024 * 1024;
   let currentStep;
@@ -56,6 +54,7 @@ if (form) {
     if (input.type === 'file' && input.files[0]?.size > maximumCvBytes) return 'Je cv mag maximaal 5 MB zijn.';
     if (input.type === 'file' && input.files[0] && !/\.pdf$/i.test(input.files[0].name)) return 'Kies een cv als pdf.';
     if (input.type === 'email' && input.validity.typeMismatch) return 'Vul een geldig e-mailadres in.';
+    if (input.type === 'tel' && input.value.trim() && !/^\+?[0-9][0-9 ()-]{7,18}$/.test(input.value.trim())) return 'Vul een geldig telefoonnummer in.';
     if (input.type === 'url' && input.validity.typeMismatch) return 'Vul een geldige LinkedIn-link in die begint met https://.';
     if (input.type === 'number' && !input.validity.valid) return 'Vul een heel aantal minuten tussen 0 en 240 in.';
     if (input.maxLength > 0 && input.value.length > input.maxLength) return `Gebruik maximaal ${input.maxLength} tekens.`;
@@ -96,11 +95,6 @@ if (form) {
     form.reset();
     form.hidden = true;
     confirmation.textContent = data.confirmationMessage;
-    if (data.introduction?.href && data.introduction?.label) {
-      introLink.href = data.introduction.href;
-      introLink.textContent = data.introduction.label;
-      introRow.hidden = false;
-    }
     success.hidden = false;
     success.querySelector('h2').focus();
   }
@@ -126,7 +120,7 @@ if (form) {
     sending = true;
     submitButton.disabled = true;
     backButton.disabled = true;
-    submitButton.textContent = 'Aanvraag versturen…';
+    submitButton.textContent = 'Versturen…';
     form.setAttribute('aria-busy', 'true');
     try {
       const response = await fetch(form.action, {
@@ -140,11 +134,11 @@ if (form) {
         complete(result);
       } else {
         if (result.submissionId) form.elements.submission_id.value = result.submissionId;
-        setNotice(result.message ?? 'De aanvraag kon niet worden verstuurd. Je invoer is behouden. Probeer het opnieuw.');
+        setNotice(result.message ?? 'Je aanmelding kon niet worden verstuurd. Je invoer is bewaard. Probeer het opnieuw.');
         presentErrors(result.errors ?? {});
       }
     } catch {
-      setNotice('De aanvraag kon niet worden verstuurd. Je invoer is behouden. Probeer het opnieuw.');
+      setNotice('Je aanmelding kon niet worden verstuurd. Je invoer is bewaard. Probeer het opnieuw.');
     } finally {
       sending = false;
       submitButton.disabled = false;

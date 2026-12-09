@@ -1,6 +1,22 @@
 # InternScout
 
-Een Nederlandstalige zoekdienst voor opleidingsgebonden stages, onderzoeksstages en afstudeeropdrachten. De site draait op één Cloudflare Worker met Static Assets en D1 voor aanvragen en zoekopdrachten. Het formulier mailt de aanmelding met het cv naar de ingestelde inbox. Op de live site staat `INTAKE_EMAIL_ONLY=true`. Het formulier stuurt de aanmelding dan rechtstreeks naar de inbox en InternScout antwoordt zelf. Voor deze modus zijn geen D1-migraties nodig. De D1-workflow kan worden ingeschakeld met `INTAKE_EMAIL_ONLY=false`.
+Een Nederlandstalige stagezoekdienst voor mbo-, hbo- en wo-studenten. De site draait op één Cloudflare Worker met Static Assets en een D1-database (gratis tier). Mail gaat via een Gmail-webapp of Resend.
+
+## Werkwijze
+
+1. De student meldt zich aan met cv, telefoonnummer en wensen. Het cv gaat als bijlage naar `CV_INBOX`; de gegevens komen in D1.
+2. Je belt de student en legt de uitkomst vast in `/beheer`.
+3. Je stuurt vanuit het beheer een voorstel. De student geeft op een persoonlijke pagina akkoord (met bedenktijd) of vraagt een wijziging.
+4. Je mailt bedrijven in naam van de student en houdt ze bij onder **Benaderde bedrijven** (meerdere tegelijk, één per regel: `Bedrijf | contact@bedrijf.nl`).
+5. Wil een bedrijf een gesprek, dan stuur je een gespreksaanbod. De student ziet alleen de omschrijving, plaats en tijd, en kiest of die het gesprek wil.
+6. Na betaling van €5 klik je op **Betaling ontvangen, stuur gegevens**. De student krijgt dan de bedrijfsnaam, de link en je extra informatie.
+7. Een uur na het gesprek krijgt de student automatisch een korte vragenlijst. De antwoorden zie je in het beheer en in je inbox.
+8. Vervolggesprekken bij hetzelfde bedrijf zijn gratis. Zegt een bedrijf af na betaling, dan staat de terugbetaling open tot je die markeert.
+9. Bij een plaatsing rekent het beheer het restbedrag uit: €50 min de betaalde gesprekken. Een student betaalt nooit meer dan €50. Na een plaatsing zijn nieuwe gesprekken gratis.
+
+Betalen gaat buiten de site om: via een betaallink per aanbod (bijvoorbeeld Tikkie), via `PAYMENT_IBAN` en `PAYMENT_NAME`, of via een betaalverzoek dat je zelf stuurt. Iedere betaling heeft een kenmerk (`IS-…`). Het beheer toont per student en in totaal wat ontvangen, openstaand en terug te betalen is.
+
+Kan de database tijdelijk niet worden bereikt, dan gaat de aanmelding met cv alsnog naar de inbox. Met `INTAKE_EMAIL_ONLY=true` werkt de site helemaal zonder database: alleen aanmelden per mail, zonder beheer.
 
 ## Lokaal draaien
 
@@ -12,7 +28,7 @@ npm run db:local
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). Neem plaatselijke instellingen over uit `.dev.vars.example` naar `.dev.vars`. Stel een Gmail-webapp of Resend in en vul je ontvangstadres `CV_INBOX` in om echt te mailen. De geautomatiseerde test gebruikt gesimuleerde maildiensten. De app heeft zelf geen teststand voor beheerlogin of succesvolle mail.
+Open [http://localhost:3000](http://localhost:3000). Neem plaatselijke instellingen over uit `.dev.vars.example` naar `.dev.vars`. Stel een Gmail-webapp of Resend in en vul `CV_INBOX` in om echt te mailen. De tests gebruiken gesimuleerde maildiensten en een gesimuleerde Access-login.
 
 ```sh
 npm run check
@@ -20,27 +36,36 @@ npm test
 npm run build
 ```
 
-De build bundelt de Worker zonder publicatie. Start de geplande taak in lokale ontwikkelmodus met `curl http://localhost:3000/cdn-cgi/local/scheduled?format=json`. Gebruik fictieve persoonsgegevens en een test-cv voor lokale proefaanmeldingen.
+De build bundelt de Worker zonder publicatie. Start de geplande taak lokaal met `curl http://localhost:3000/cdn-cgi/local/scheduled?format=json`. Gebruik fictieve gegevens en een test-cv.
 
-## Instellingen voor livegang
+## Livegang
 
-1. Maak in je Cloudflare-account een D1-database aan. Vul het D1-ID en de databanknaam in `wrangler.jsonc` in. D1 bewaart de aanvragen. De pdf gaat naar je zakelijke inbox.
-2. De Worker is bereikbaar op zijn `workers.dev`-adres. Voor een eigen HTTPS-domein configureer je een Custom Domain in `wrangler.jsonc` met `"routes": [{ "pattern": "jouw-echte-domein.nl", "custom_domain": true }]`. Zet `SITE_URL` op het adres dat je wilt gebruiken in e-mails.
-3. Maak in Cloudflare Zero Trust een zelfgehoste Access-app voor `/beheer` en de onderliggende paden. Stel een `Allow`-beleid in voor de eigen beheeraccounts. Geef de Worker het teamdomein (bijv. `https://jouwteam.cloudflareaccess.com`), de Audience (`ACCESS_AUD`) en e-mailadressen (`ADMIN_EMAILS`, kommagescheiden). De Worker controleert de handtekening van het Access-token, de uitgever, de vervaldatum, de Audience en het beheeradres.
-4. Stel [Gmail in](#mailen-via-gmail) of verifieer je eigen verzenddomein in Resend en stel `MAIL_FROM` en `RESEND_API_KEY` in. Voeg onder **Settings → Variables and Secrets** ook `CV_INBOX` toe met het adres dat de cv’s moet ontvangen. Controleer de pdf-bijlage en de bevestiging aan de student met een testaanvraag.
-5. Vul de echte handelsnaam, het adres, het KvK-nummer, een eventueel toepasselijk btw-nummer, de contactinformatie en de privacytekst in. Stel de gepubliceerde privacytekst in op het feitelijke proces voor aanvragen, cv's en bedrijfscontact.
-6. Pas de migraties toe op de bedoelde database. Publiceer vervolgens handmatig op het ingestelde domein wanneer je de instellingen hebt gecontroleerd.
+Volg deze volgorde. `wrangler.jsonc` zet `INTAKE_EMAIL_ONLY` op `false`, dus de tabellen moeten er staan voordat je publiceert.
 
-```sh
-npx wrangler d1 migrations apply DB --remote
-npx wrangler deploy
-```
+1. Controleer dat het D1-ID en de databasenaam in `wrangler.jsonc` kloppen.
+2. Pas de migraties toe op de echte database:
 
-Dashboardvariabelen worden bij deploy behouden met Wrangler `keep_vars`. Zet `RESEND_API_KEY` en `LINK_SIGNING_SECRET` als secrets in Cloudflare. Configureer persoonlijke overeenkomstteksten buiten de openbare repository via Worker-instellingen of secrets. Voeg `.dev.vars` en sleutels nooit aan Git toe. De Worker-cron verwerkt wachtende verzendingen en geplande gespreksopvolging iedere 15 minuten.
+   ```sh
+   npx wrangler d1 migrations apply DB --remote
+   ```
+
+3. Stel [Gmail in](#mailen-via-gmail) of Resend (`MAIL_FROM`, `RESEND_API_KEY`) en vul `CV_INBOX` en `CONTACT_EMAIL` in onder **Workers & Pages → internscout → Settings → Variables and Secrets**. Zet `SITE_URL` op het adres dat in mails moet staan.
+4. Maak in Cloudflare Zero Trust een zelfgehoste Access-app voor `/beheer` en de onderliggende paden, met een `Allow`-beleid voor je eigen account. Vul in de Worker `ACCESS_TEAM_DOMAIN` (bijv. `jouwteam.cloudflareaccess.com`), `ACCESS_AUD` en `ADMIN_EMAILS` (kommagescheiden) in. De Worker controleert zelf de handtekening, uitgever, vervaldatum, Audience en het e-mailadres.
+5. Vul de bedrijfsgegevens in: `COMPANY_NAME`, `COMPANY_ADDRESS`, `COMPANY_KVK`, eventueel `COMPANY_VAT`, en `PRIVACY_TEXT`. Vul voor het voorstel `AGREEMENT_TERMS` (inclusief hoe de student stopt), `AGREEMENT_WITHDRAWAL` en `AGREEMENT_VERSION` in. Laat deze teksten eerst beoordelen. Zet daarna `PAID_ENABLED` op `true`. Zonder deze instellingen kun je wel bellen en notities maken, maar geen voorstellen versturen.
+6. Vul optioneel `PAYMENT_IBAN` en `PAYMENT_NAME` in voor betaalinstructies.
+7. Publiceer:
+
+   ```sh
+   npx wrangler deploy
+   ```
+
+8. Doe een proefaanmelding met een tweede e-mailadres en een test-pdf, en loop het hele traject één keer door: voorstel, akkoord, gespreksaanbod, betaling, gegevens, vragenlijst.
+
+Dashboardvariabelen blijven bij deploy behouden (`keep_vars`). Zet `RESEND_API_KEY` en `GMAIL_WEB_APP_SECRET` als secrets. Zet persoonlijke voorwaarden en teksten niet in deze openbare repository. Voeg `.dev.vars` en sleutels nooit aan Git toe. De cron draait iedere 15 minuten: hij verstuurt wachtende mails en de vragenlijsten na gesprekken.
 
 [Cloudflare D1-migraties](https://developers.cloudflare.com/d1/reference/migrations/) · [Cloudflare Access voor een Worker](https://developers.cloudflare.com/workers/configuration/cloudflare-access/) · [Resend-domeinen](https://resend.com/docs/dashboard/domains/introduction)
 
-Voor eventuele eerder in R2 ontvangen cv’s kan een bestaande private bucket optioneel worden gekoppeld als `CVS`. Nieuwe cv’s gaan altijd naar de ingestelde inbox.
+Eerder in R2 ontvangen cv’s kunnen optioneel via een private bucket als `CVS` worden gekoppeld. Nieuwe cv’s gaan altijd naar de inbox.
 
 ## Mailen via Gmail
 
@@ -56,7 +81,7 @@ Voor eventuele eerder in R2 ontvangen cv’s kan een bestaande private bucket op
    | `CV_INBOX` | Text | `contactinternscout@gmail.com` |
    | `CONTACT_EMAIL` | Text | `contactinternscout@gmail.com` voor de contactlink op de site |
 
-   Laat `MAIL_REPLY_TO` leeg of vul het Gmail-adres in. Gmail verstuurt de mails vanuit het Google-account dat de webapp publiceerde. Stuur jezelf een testaanmelding met een eigen tweede e-mailadres en een test-pdf. Controleer of de aanvraag en de pdf in de InternScout-inbox aankomen. Met de D1-workflow aan kun je ook de automatische bevestiging in de tweede inbox testen.
+   Laat `MAIL_REPLY_TO` leeg of vul het Gmail-adres in. Gmail verstuurt de mails vanuit het Google-account dat de webapp publiceerde. Stuur jezelf een testaanmelding met een eigen tweede e-mailadres en een test-pdf. Controleer of de aanvraag en de pdf in de InternScout-inbox aankomen. Controleer ook de automatische bevestiging in de tweede inbox.
 
 Op Windows kun je de sleutel in PowerShell maken als OpenSSL niet beschikbaar is.
 
@@ -66,19 +91,11 @@ $bytes = New-Object byte[] 32
 ($bytes | ForEach-Object { $_.ToString('x2') }) -join ''
 ```
 
-Bewaar de sleutel alleen in Apps Script en als Cloudflare-secret. Google staat via Apps Script voor een gratis Gmail-account 100 ontvangers per dag toe. Iedere volledig afgehandelde aanmelding gebruikt twee ontvangers. [Google Apps Script-limieten](https://developers.google.com/apps-script/guides/services/quotas)
+Bewaar de sleutel alleen in Apps Script en als Cloudflare-secret. Google staat via Apps Script voor een gratis Gmail-account 100 ontvangers per dag toe. Iedere aanmelding gebruikt twee ontvangers; elk voorstel, gespreksaanbod, betaling en vragenlijst één of twee extra. Voor een pilot is dat ruim genoeg. [Google Apps Script-limieten](https://developers.google.com/apps-script/guides/services/quotas)
 
-## Vrijblijvende aanvragen en betaalde zoekopdrachten
+## Eerdere gegevens
 
-De betaalde zoekopdracht staat standaard uit (`PAID_ENABLED=false`). Vrijblijvende aanvragen werken onafhankelijk. Laat de consumententeksten beoordelen, vul `AGREEMENT_TERMS` (waaronder hoe de student stopt), `AGREEMENT_WITHDRAWAL` en `AGREEMENT_VERSION` in en zet daarna `PAID_ENABLED=true` om persoonlijke opdrachten te kunnen versturen. Gebruik een nieuwe versie bij een inhoudelijke wijziging. De persoonlijke uitnodiging bevat de afgesproken criteria en voorwaarden. Het akkoord bewaart de exacte aanvaarde tekst en het acceptatietijdstip.
-
-De aanmeldmail bevat de werkwijze en volledige prijsuitleg. Voor nieuwe opdrachten betaal je één keer €5 per bedrijf, na het eerste gevoerde sollicitatiegesprek dat InternScout regelde. Kies in beheer dezelfde bedrijfsnaam voor iedere plek bij hetzelfde bedrijf. Bij een aangenomen stage via InternScout komt het totaal op €50 zodra eventuele vereiste opleidingsgoedkeuring rond is. Eerder gefactureerde gesprekskosten tellen mee. Het beheer houdt verschuldigd, gefactureerd en betaald apart. Facturen en betaalverzoeken worden handmatig verstuurd.
-
-Migratie `0007_company_pricing.sql` bewaart de eerdere prijsafspraak voor bestaande opdrachten. De eerdere uitnodigings- en Stripe-registraties blijven als gegevens in D1 staan. Rond eventueel lopende eerdere betaalafspraken af op basis van het oorspronkelijke akkoord.
-
-## Teams-kennismaking
-
-Zet `INTRO_ENABLED=true` en vul `INTRO_BOOKING_URL` in met de openbare HTTPS-boekingslink van je Teams-afspraakdienst. Leeg laten kan ook. Stel dan als secret `LINK_SIGNING_SECRET` in met minstens 32 willekeurige tekens, bijvoorbeeld via `openssl rand -hex 32`, en gebruik een geldige `SITE_URL` voor de links in e-mails. Kennismakingsverzoeken verschijnen in beheer. Zet `INTRO_ENABLED=false` om de optie weer uit te zetten.
+Migratie `0008_pilot_workflow.sql` voegt de pilotwerkwijze toe: telefoonnummer en belgesprek, benaderde bedrijven, gespreksaanbiedingen, vragenlijsten en het restbedrag bij plaatsing. Bestaande tabellen en gegevens blijven staan; alleen de oude view `agreement_balances` vervalt. Rond eventueel lopende afspraken uit een eerdere versie af op basis van het oorspronkelijke akkoord.
 
 ## Een studentenervaring publiceren
 

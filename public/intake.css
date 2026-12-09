@@ -211,10 +211,7 @@
   border-top: 1px solid #d5ddec;
 }
 
-.intake-submit-note p {
-  margin: 0 0 5px;
-  font-size: .94rem;
-}
+.intake-submit-note { font-size: .94rem; color: var(--muted); }
 
 .intake-success {
   padding: clamp(20px, 4vw, 34px);

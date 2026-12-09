@@ -15,8 +15,8 @@ export function interviewGuide(env: Env) {
 
         <div class="guide-copy prose">
           <section>
-            <h2>Lees de uitnodiging nog een keer</h2>
-            <p>Kijk met wie je het gesprek hebt en om welke stage het gaat. Lees de opdracht nog eens door en bekijk op de website wat het team doet. Schrijf één ding op dat je opvalt. Misschien werkt het team aan een app die je kent of zag je een project waar je nieuwsgierig naar bent. Dan heb je iets concreets om over te beginnen als ze vragen waarom je hier stage wilt lopen.</p>
+            <h2>Lees je sollicitatie en de uitnodiging nog een keer</h2>
+            <p>Het bedrijf kent je van je sollicitatie, dus zorg dat je weet wat erin staat. Kijk met wie je het gesprek hebt en om welke stage het gaat. Lees de opdracht nog eens door en bekijk op de website wat het team doet. Schrijf één ding op dat je opvalt. Misschien werkt het team aan een app die je kent of zag je een project waar je nieuwsgierig naar bent. Dan heb je iets concreets om over te beginnen als ze vragen waarom je hier stage wilt lopen.</p>
           </section>
 
           <section>

@@ -1,13 +1,19 @@
-export const PRICE_TERMS = `Aanmelden, zoeken en kennismaken zijn gratis. Je aanmelding is vrijblijvend.
+export const INTERVIEW_PRICE_CENTS = 500;
+export const MAX_TOTAL_CENTS = 5000;
 
-Je betaalt één keer €5 per bedrijf, na je eerste sollicitatiegesprek dat wij voor je regelen en dat jij voert. Dat geldt online en op locatie. Vervolggesprekken bij hetzelfde bedrijf kosten niets extra. Een uitnodiging, een afgezegd gesprek of een gesprek dat nog moet plaatsvinden kost niets.
+export const PRICE_TERMS = `Aanmelden en zoeken zijn gratis.
 
-Accepteer je een stage die wij voor je vonden? Dan betaal je €50 in totaal zodra je opleiding de stage heeft goedgekeurd, als dat nodig is. We trekken eerder in rekening gebrachte gesprekskosten van die €50 af. Dit geldt ook als jij en het bedrijf de stage rechtstreeks afronden nadat wij jullie in contact hebben gebracht.
+Hebben we een sollicitatiegesprek voor je, dan krijg je eerst een omschrijving van de opdracht, de plaats en het tijdstip. Wil je het gesprek, dan betaal je €5. Daarna krijg je de naam van het bedrijf en de gegevens van het gesprek. Vervolggesprekken bij hetzelfde bedrijf zijn gratis. Zegt het bedrijf het gesprek af, dan krijg je je €5 terug.
 
-Voor een stage die je zelfstandig vindt of waarvoor je vóór onze zoekopdracht al een sollicitatie had gemeld, rekenen we geen plaatsingskosten. Je betaalt nooit meer dan €50 voor je hele traject, inclusief eventuele btw.`;
+Neem je een stage aan die wij voor je vonden, dan betaal je in totaal €50 zodra je opleiding de stage heeft goedgekeurd, als dat nodig is. Wat je al voor gesprekken betaalde, trekken we daarvan af. Dit geldt ook als jij en het bedrijf de stage rechtstreeks afronden nadat wij jullie in contact brachten.
 
-export const APPLICATION_EXPLANATION = `We bekijken je cv en wat je zoekt. Als we je kunnen helpen, sturen we je een voorstel. Na jouw akkoord zoeken we bedrijven, scherpen we je sollicitatie aan en regelen we gesprekken. Jij beslist aan welke gesprekken je deelneemt en welke stage je aanneemt.
+Voor een stage die je zelf vindt, of bij een bedrijf waar je al had gesolliciteerd voordat wij begonnen, betaal je niets. Je betaalt nooit meer dan €50 voor je hele traject, inclusief eventuele btw.`;
 
-${PRICE_TERMS}
+export const APPLICATION_EXPLANATION = `We bellen je binnen een paar werkdagen om kennis te maken en door te nemen wat je zoekt. Daarna sturen we je een voorstel. Na jouw akkoord gaan we voor je zoeken.
 
-Heb je bij twee verschillende bedrijven een gesprek gevoerd? Dan betaal je €10. Neem je vervolgens via ons een stage aan, dan komt daar €40 bij. Samen is dat €50.`;
+${PRICE_TERMS}`;
+
+export function euro(cents: number): string {
+  const amount = cents / 100;
+  return `€${Number.isInteger(amount) ? amount : amount.toFixed(2).replace('.', ',')}`;
+}
