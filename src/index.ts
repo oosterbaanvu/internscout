@@ -3,16 +3,19 @@ import { publishedPhotoPaths } from "./experiences";
 import { handleIntake, sendPendingIntakeConfirmations } from "./intake";
 import type { Env } from "./platform";
 import { interviewGuide } from "./interview-guide";
-import { experiences, home, missingPage, privacy } from "./public-pages";
+import { about, experiences, faq, graduation, home, missingPage, privacy } from "./public-pages";
+import { countReferral } from "./referrals";
+import { pages, robots, sitemap } from "./seo";
 import { handleWorkflow, runWorkflowCron } from "./workflow";
 
 const staticPaths = new Set([
-  "/site.css", "/home.js", "/intake.css", "/intake.js", "/workflow.css",
+  "/internscout.svg", "/favicon.svg", "/op-de-fiets.webp",
+  "/site.css", "/site.js", "/intake.css", "/intake.js", "/workflow.css",
   "/fonts/dm-sans-latin.woff2", "/fonts/OFL.txt",
 ]);
 
 async function route(request: Request, env: Env): Promise<Response> {
-  const { pathname } = new URL(request.url);
+  const { pathname, search } = new URL(request.url);
   const allowRead = request.method === "GET" || request.method === "HEAD";
   const privateRoute = /^\/(?:beheer|opdracht|gesprek|uitnodiging)(?:\/|$)/.test(pathname);
   const intakeRoute = pathname === "/aanmelden" || pathname.startsWith("/aanmelden/kennismaken/");
@@ -26,27 +29,31 @@ async function route(request: Request, env: Env): Promise<Response> {
     if (pathname === "/contact") return await handleContact(request, env);
     if (!allowRead) return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
 
+    if (pathname.endsWith("/") && Object.hasOwn(pages, pathname.slice(0, -1))) {
+      const location = pathname.slice(0, -1) + search;
+      return new Response(null, { status: 308, headers: { Location: location } });
+    }
     switch (pathname) {
       case "/":
         return home(env);
+      case "/wie-zijn-wij":
+        return about(env);
+      case "/afstudeeropdracht":
+        return graduation(env);
+      case "/veelgestelde-vragen":
+        return faq(env);
       case "/ervaringen":
         return experiences(env);
       case "/je-sollicitatiegesprek":
         return interviewGuide(env);
       case "/privacy":
         return privacy(env);
-      case "/ervaringen/":
-      case "/je-sollicitatiegesprek/":
-      case "/privacy/":
-      case "/aanmelden/":
-      case "/contact/":
-        return new Response(null, { status: 308, headers: { Location: pathname.slice(0, -1) } });
       case "/favicon.ico":
         return new Response(null, { status: 204 });
       case "/robots.txt":
-        return new Response("User-agent: *\nDisallow: /beheer\nDisallow: /uitnodiging/\nDisallow: /opdracht/\nDisallow: /gesprek/\nDisallow: /aanmelden/kennismaken/\n", {
-          headers: { "Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff" },
-        });
+        return robots(env);
+      case "/sitemap.xml":
+        return sitemap(env);
       default: {
         if (!staticPaths.has(pathname) && !publishedPhotoPaths.has(pathname)) {
           return missingPage(env);
@@ -64,8 +71,11 @@ async function route(request: Request, env: Env): Promise<Response> {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const response = await route(request, env);
+    if (request.method === "GET" && response.status === 200) {
+      ctx.waitUntil(countReferral(request, env.DB));
+    }
     return request.method === "HEAD"
       ? new Response(null, { status: response.status, headers: response.headers })
       : response;

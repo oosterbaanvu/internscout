@@ -16,7 +16,7 @@ interface ContactForm {
 function contactPage(env: Env, state: ContactForm = {}): Response {
   const { id = crypto.randomUUID(), email = '', message = '', error, status = 200 } = state;
   const response = page({
-    env, title: 'Contact', status, privatePage: Boolean(error),
+    env, path: '/contact', status, privatePage: Boolean(error),
     body: `<section class="container content-page">
       <header class="page-intro"><h1>Contact</h1><p>Heb je een vraag? Stuur ons een bericht.</p></header>
       <form class="panel stack prose" action="/contact" method="post">

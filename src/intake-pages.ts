@@ -19,7 +19,7 @@ export const fields: ReadonlyArray<ReadonlyArray<Field>> = [
   [
     { name: 'name', label: 'Naam', autocomplete: 'name', maxLength: 120 },
     { name: 'email', label: 'E-mailadres', type: 'email', autocomplete: 'email', maxLength: 254 },
-    { name: 'phone', label: 'Telefoonnummer', type: 'tel', autocomplete: 'tel', maxLength: 30, helper: 'Een van onze medewerkers belt je na je aanmelding.' },
+    { name: 'phone', label: 'Telefoonnummer', type: 'tel', autocomplete: 'tel', maxLength: 30, helper: 'Na je aanmelding nemen we contact met je op.' },
     { name: 'study_program', label: 'Opleiding', optional: true, maxLength: 160 },
     { name: 'institution', label: 'Onderwijsinstelling', optional: true, maxLength: 160 },
     { name: 'level', label: 'Opleidingsniveau', optional: true, maxLength: 80 },
@@ -97,8 +97,8 @@ export function intakePage(env: Env, state: FormState = {}): Response {
   const { id = crypto.randomUUID(), values = {}, errors = {}, message, status = 200 } = state;
   const errorStep = Object.keys(errors).length && !Object.keys(errors).some(name => fields[0].some(field => field.name === name)) ? '2' : '1';
   const response = page({
-    title: 'Aanmelden', description: 'Vertel InternScout welke stage, onderzoeksplek of afstudeeropdracht je zoekt.',
-    env, active: 'intake', status, privatePage: Boolean(state.values), styles: ['/intake.css'], scripts: ['/intake.js'],
+    path: '/aanmelden',
+    env, status, privatePage: Boolean(state.values), styles: ['/intake.css'], scripts: ['/intake.js'],
     body: `<div class="container intake-layout">
       <header class="page-intro intake-intro">
         <h1>Aanmelden</h1>

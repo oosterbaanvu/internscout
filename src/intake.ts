@@ -307,7 +307,7 @@ async function submitIntake(request: Request, env: Env): Promise<Response> {
     if (!await forwardIntake(env, inbox, id, values, cv)) {
       return formError(request, env, 503, CV_RETRY_MESSAGE, { id, values });
     }
-    const message = 'Je ontvangt een bevestigingsmail en een van onze medewerkers belt je om je wensen door te nemen.';
+    const message = 'Je krijgt een bevestigingsmail. Daarna neemt een van onze medewerkers contact met je op om te bespreken wat je zoekt.';
     if (wantsJson(request)) return json({ confirmationMessage: message, introduction: null }, 200);
     return completionPage(env, message, null);
   }

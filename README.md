@@ -86,4 +86,24 @@ Laat naam en bedrijfsnaam weg voor een anonieme case. Voeg optionele velden `stu
 
 ## Links voor reviews
 
-Stel `TRUSTPILOT_REVIEW_URL` en eventueel `GOOGLE_REVIEW_URL` in als Worker-variabelen. Gebruik de openbare HTTPS-link naar het Trustpilot-profiel of het reviewformulier en voor Google de link uit het Google Bedrijfsprofiel. Iedere ingestelde link krijgt een eigen knop op `/ervaringen`. Laat een variabele leeg als er nog geen profiel is.
+De link naar het [Nederlandse Trustpilot-profiel](https://nl.trustpilot.com/review/intern-scout.nl) staat in `wrangler.jsonc` onder `TRUSTPILOT_REVIEW_URL`. De site toont die link op de ervaringenpagina, bij veelgestelde vragen en in de voettekst. Er wordt geen widget van derden geladen. Voor Google kun je `GOOGLE_REVIEW_URL` instellen op de reviewlink uit het Google Bedrijfsprofiel.
+
+## Zoekmachines
+
+De pagina’s in `src/seo.ts` bepalen de inhoud van `/sitemap.xml`, de paginatitels en de metabeschrijvingen. Gebruik daar alleen openbare paden. De canonieke URL’s en sitemap gebruiken `SITE_URL` of standaard `https://intern-scout.nl`. Controleer na publicatie of [de sitemap](https://intern-scout.nl/sitemap.xml) het juiste domein gebruikt.
+
+Kies in [Google Search Console](https://search.google.com/search-console/) **Property toevoegen → Domein** en vul `intern-scout.nl` in. Voeg de TXT-waarde van Google aan de DNS-records van het hoofddomein toe (naam `@`). Klik op **Verifiëren** en laat het record staan. Dien bij **Sitemaps** de URL `https://intern-scout.nl/sitemap.xml` in.
+
+## Verwijzingen via AI
+
+De Worker telt openbare paginaverzoeken met een herkenbare verwijzer of `utm_source`, zoals `chatgpt.com`. De teller gebruikt geen cookies en bewaart alleen de dag (UTC), de dienst, het openbare pad en het aantal bezoeken. Herhaalde bezoeken tellen mee. Verwijzingen zonder herkenbare bron ontbreken. Dit meet geen vermeldingen in antwoorden.
+
+De tabel ontstaat bij de eerste herkende verwijzing, ook in de e-mailmodus. Open in Cloudflare **D1 → db01 → Console** en voer deze query uit voor de laatste 30 dagen.
+
+```sql
+SELECT source, page, SUM(visits) AS bezoeken
+FROM ai_referrals
+WHERE day >= date('now', '-29 days')
+GROUP BY source, page
+ORDER BY bezoeken DESC;
+```

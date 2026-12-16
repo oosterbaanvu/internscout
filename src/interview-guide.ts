@@ -3,8 +3,7 @@ import type { Env } from "./platform";
 
 export function interviewGuide(env: Env) {
   return page({
-    title: "Je sollicitatiegesprek",
-    description: "Zo bereid je je voor op een stagegesprek, online of op locatie.",
+    path: "/je-sollicitatiegesprek",
     env,
     body: `
       <article class="container content-page">

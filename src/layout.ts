@@ -1,39 +1,47 @@
 import { contactInbox, escapeHtml, type Env } from "./platform";
+import { pages, searchMetadata, trustpilotUrl, type PublicPath } from "./seo";
 
-interface PageOptions {
-  title: string;
+type PageOptions = ({ path: PublicPath; title?: never } | { title: string; path?: never }) & {
   body: string;
   env: Env;
   privatePage?: boolean;
   styles?: string[];
   scripts?: string[];
   status?: number;
-  active?: "experience" | "intake";
-  description?: string;
-}
-
-export const intakeLabel = "Aanmelden";
+};
 
 function wordmark() {
   return `<a class="wordmark" href="/" aria-label="InternScout, voorpagina">
-    <span class="brand-mark" aria-hidden="true"><i></i><i></i></span>
-    <span>InternScout</span>
+    <img src="/internscout.svg" alt="InternScout" width="246" height="48">
   </a>`;
 }
 
-function publicHeader(active: PageOptions["active"]) {
+const navigation: [PublicPath, string][] = [
+  ["/afstudeeropdracht", "Afstudeeropdracht"],
+  ["/wie-zijn-wij", "Wie zijn wij"],
+  ["/ervaringen", "Ervaringen"],
+  ["/veelgestelde-vragen", "Veelgestelde vragen"],
+  ["/contact", "Contact"],
+];
+
+function publicHeader(active?: PublicPath) {
+  const current = (path: PublicPath) => active === path ? ' aria-current="page"' : "";
   return `<header class="site-header">
     <div class="container header-inner">
       ${wordmark()}
       <nav class="site-nav" aria-label="Hoofdnavigatie">
-        <a class="nav-link" href="/ervaringen"${active === "experience" ? ' aria-current="page"' : ""}>Ervaringen</a>
-        <a class="button button--nav" href="/aanmelden"${active === "intake" ? ' aria-current="page"' : ""}>${intakeLabel}</a>
+        <button type="button" class="menu-toggle" aria-expanded="false" aria-controls="menu" hidden>Menu</button>
+        <div class="menu-links" id="menu">
+          ${navigation.map(([path, label]) => `<a class="nav-link" href="${path}"${current(path)}>${label}</a>`).join("")}
+        </div>
       </nav>
+      <a class="button button--nav" href="/aanmelden"${current("/aanmelden")}>Aanmelden</a>
     </div>
   </header>`;
 }
 
 function publicFooter(env: Env) {
+  const trustpilot = trustpilotUrl(env);
   const identity = [
     env.COMPANY_NAME && env.COMPANY_NAME !== "InternScout" ? env.COMPANY_NAME : "",
     env.COMPANY_ADDRESS,
@@ -47,7 +55,9 @@ function publicFooter(env: Env) {
         ${identity.length ? `<p class="footer-company">${identity.map(escapeHtml).join(" · ")}</p>` : ""}
       </div>
       <nav class="footer-nav" aria-label="Informatie">
-        <a href="/ervaringen">Ervaringen</a>
+        <a href="/#werkwijze">Zo werkt het</a>
+        <a href="/je-sollicitatiegesprek">Je sollicitatiegesprek</a>
+        ${trustpilot ? `<a href="${escapeHtml(trustpilot)}">Trustpilot</a>` : ""}
         <a href="/privacy">Privacy</a>
         ${contactInbox(env) ? '<a href="/contact">Contact</a>' : ""}
       </nav>
@@ -72,9 +82,9 @@ export function securityHeaders(privatePage = false): Headers {
 }
 
 export function page({
-  title, body, env, privatePage = false, styles = [], scripts = [], status = 200, active, description,
+  title, body, env, privatePage = false, styles = [], scripts = [], status = 200, path,
 }: PageOptions): Response {
-  const fullTitle = title === "InternScout" ? title : `${title} | InternScout`;
+  const fullTitle = `${path ? pages[path].title : title} | InternScout`;
   return new Response(`<!doctype html>
 <html lang="nl">
 <head>
@@ -82,14 +92,16 @@ export function page({
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>${escapeHtml(fullTitle)}</title>
-  ${description ? `<meta name="description" content="${escapeHtml(description)}">` : ""}
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  ${path && !privatePage && status === 200 ? searchMetadata(env, path) : ""}
   <link rel="stylesheet" href="/site.css">
   ${styles.map((href) => `<link rel="stylesheet" href="${escapeHtml(href)}">`).join("")}
+  ${privatePage ? "" : '<script src="/site.js" defer></script>'}
   ${scripts.map((src) => `<script src="${escapeHtml(src)}" defer></script>`).join("")}
 </head>
 <body${privatePage ? ' class="private-page"' : ""}>
   <a class="skip-link" href="#inhoud">Direct naar inhoud</a>
-  ${privatePage ? `<header class="site-header"><div class="container header-inner">${wordmark()}</div></header>` : publicHeader(active)}
+  ${privatePage ? `<header class="site-header"><div class="container header-inner">${wordmark()}</div></header>` : publicHeader(path)}
   <main id="inhoud" tabindex="-1">${body}</main>
   ${privatePage ? "" : publicFooter(env)}
 </body>

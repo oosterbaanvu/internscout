@@ -322,6 +322,74 @@ async function totals(runtime, agreementId, expected) {
   assert.deepEqual(actual, expected);
 }
 
+test('the sitemap and metadata cover only Dutch public pages and link the official profile', async (context) => {
+  const trustpilot = 'https://nl.trustpilot.com/review/intern-scout.nl';
+  const runtime = await setup(context, { TRUSTPILOT_REVIEW_URL: trustpilot, INTAKE_EMAIL_ONLY: 'true' }, { migrate: false });
+  const robots = await expectStatus(await runtime.request('/robots.txt'), 200);
+  assert.ok(robots.includes(`Sitemap: ${site}/sitemap.xml`));
+  for (const prefix of ['/beheer', '/gesprek/', '/uitnodiging/', '/opdracht/', '/aanmelden/kennismaken/']) {
+    assert.ok(robots.includes(`Disallow: ${prefix}`));
+  }
+  const sitemap = await runtime.request('/sitemap.xml');
+  assert.match(sitemap.headers.get('content-type'), /application\/xml/);
+  const locations = [...(await sitemap.text()).matchAll(/<loc>(.*?)<\/loc>/g)].map(([, url]) => url);
+  const paths = ['/', '/afstudeeropdracht', '/wie-zijn-wij', '/veelgestelde-vragen', '/ervaringen', '/je-sollicitatiegesprek', '/aanmelden', '/contact', '/privacy'];
+  assert.deepEqual(locations.sort(), paths.map(path => site + path).sort());
+  const titles = new Set();
+  const descriptions = new Set();
+  for (const path of paths) {
+    const html = await expectStatus(await runtime.request(path + '?test=1'), 200);
+    assert.ok(html.includes('<html lang="nl">'));
+    assert.ok(html.includes(`<link rel="canonical" href="${site}${path}">`));
+    assert.ok(html.includes(`hreflang="nl-NL" href="${site}${path}">`));
+    assert.ok(html.includes(`href="${trustpilot}"`));
+    assert.doesNotMatch(html, /belt je|we bellen je|betaal je vooraf|€5\b/);
+    titles.add(html.match(/<title>([^<]+)<\/title>/)[1]);
+    descriptions.add(html.match(/<meta name="description" content="([^"]+)">/)[1]);
+    if (path === '/' || path === '/wie-zijn-wij') {
+      const graph = JSON.parse(html.match(/<script type="application\/ld\+json">(.+?)<\/script>/)[1])['@graph'];
+      const org = graph.find(item => item['@type'] === 'Organization');
+      assert.deepEqual(org.sameAs, [trustpilot]);
+      assert.equal(graph.find(item => item['@type'] === 'Service').provider['@id'], org['@id']);
+    }
+    if (path === '/veelgestelde-vragen') assert.match(html, /Wat kost stagebemiddeling[\s\S]*€10[\s\S]*€50/);
+    if (path === '/afstudeeropdracht') assert.match(html, /In de toekomst willen we je daar ook bij helpen/);
+    if (path === '/wie-zijn-wij') assert.match(html, /studievereniging/);
+  }
+  assert.equal(titles.size, paths.length);
+  assert.equal(descriptions.size, paths.length);
+  const redirect = await runtime.request('/wie-zijn-wij/?utm_source=chatgpt.com');
+  assert.equal(redirect.status, 308);
+  assert.equal(redirect.headers.get('location'), '/wie-zijn-wij?utm_source=chatgpt.com');
+  for (const path of ['/niet-bestaand', '/opdracht/abc', '/beheer']) {
+    assert.doesNotMatch(await expectStatus(await runtime.request(path), 404), /rel="canonical"|application\/ld\+json/);
+  }
+  for (const path of ['/favicon.svg', '/internscout.svg', '/site.js', '/op-de-fiets.webp']) {
+    const asset = await runtime.request(path);
+    assert.equal(asset.status, 200);
+    assert.ok((await asset.arrayBuffer()).byteLength);
+  }
+});
+
+test('AI referral counts use public paths and known sources without personal data, also in email-only mode', async (context) => {
+  const runtime = await setup(context, { INTAKE_EMAIL_ONLY: 'true' }, { migrate: false });
+  const headers = { Referer: 'https://chatgpt.com/c/private' };
+  const page = '/wie-zijn-wij';
+  await runtime.request(page + '?utm_source=chatgpt.com&mail=private', { headers });
+  await runtime.request(page + '?utm_source=chatgpt.com');
+  await runtime.request('/', { headers: { Referer: 'https://www.perplexity.ai/search/private' } });
+  await runtime.request('/opdracht/private', { headers });
+  await runtime.request('/site.css', { headers });
+  await runtime.request(page, { method: 'HEAD', headers });
+  await runtime.request(page, { headers: { ...headers, 'User-Agent': 'OAI-SearchBot' } });
+  await runtime.request('/?utm_source=private', { headers: { Referer: 'https://chatgpt.com.invalid/' } });
+  const { results } = await runtime.db.prepare('SELECT * FROM ai_referrals ORDER BY source').all();
+  assert.deepEqual(results.map(({ day, ...rest }) => {
+    assert.match(day, /^\d{4}-\d{2}-\d{2}$/);
+    return rest;
+  }), [{ page, source: 'ChatGPT', visits: 2 }, { page: '/', source: 'Perplexity', visits: 1 }]);
+});
+
 test('intake validates the PDF, retains the same submission, retries mail, and works with paid orders disabled', async (context) => {
   const runtime = await setup(context, {
     PAID_ENABLED: 'false',
@@ -429,7 +497,7 @@ test('email-only intake forwards optional questions and the CV to the public con
   const home = await expectStatus(await runtime.request('/'), 200);
   assert.ok(home.includes('href="/contact">Contact</a>'));
   assert.ok(!home.includes(cvInbox));
-  assert.match(home, /Je krijgt een bevestiging en we bellen je[\s\S]*een van onze medewerkers[\s\S]*Wij gaan voor je zoeken/);
+  assert.match(home, /Daarna neemt een van onze medewerkers contact met je op[\s\S]*Wij gaan voor je zoeken/);
   const signupPage = await expectStatus(await runtime.request('/aanmelden'), 200);
   assert.match(signupPage, /Deel je cv en vertel wat je zoekt\.<\/p>/);
   assert.match(signupPage, /Waar heb je al gesolliciteerd\?/);
@@ -448,7 +516,7 @@ test('email-only intake forwards optional questions and the CV to the public con
   assert.equal(runtime.mailAttempts.length, 0);
   runtime.failedRecipients.add(cvInbox);
   await expectStatus(await submit(), 503);
-  assert.match(await expectStatus(await submit(), 200), /een van onze medewerkers belt je/);
+  assert.match(await expectStatus(await submit(), 200), /een van onze medewerkers contact met je op/);
   assert.equal(runtime.emails.length, 1);
   assert.equal(runtime.emails[0].to, cvInbox);
   assert.ok(runtime.emails[0].body.includes(`Heb je nog vragen?\n${question}`));
@@ -534,7 +602,8 @@ test('authenticated intake-to-agreement workflow, safe follow-up, and capped bil
   const home = await expectStatus(await runtime.request('/'), 200);
   assert.ok(!home.includes(email) && !home.includes(stored.name) && !home.includes(stored.cv_key));
   assert.deepEqual([...home.matchAll(/<dt>(€\d+)<\/dt>/g)].map(([, price]) => price), ['€0', '€10', '€50']);
-  assert.doesNotMatch(home, /Veelgestelde vragen|komt daar €35 bij|Persoonlijke stagezoekdienst/);
+  assert.match(home, /href="\/veelgestelde-vragen">Veelgestelde vragen/);
+  assert.doesNotMatch(home, /komt daar €35 bij|Persoonlijke stagezoekdienst/);
   const asset = await runtime.request('/site.css');
   assert.match(asset.headers.get('content-type') ?? '', /text\/css/);
   await expectStatus(asset, 200);
