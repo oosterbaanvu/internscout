@@ -59,8 +59,8 @@ export function home(env: Env) {
         <h2 id="werkwijze-kop">Zo werkt het</h2>
         <ol class="steps-list" role="list">
           <li><h3>Je meldt je aan</h3><p>Stuur je cv mee en vertel waar en wanneer je stage wilt lopen.</p></li>
-          <li><h3>We mailen je</h3><p>Je krijgt een bevestiging van je aanmelding. Daarna neemt een van onze medewerkers contact met je op om je wensen en de volgende stappen door te nemen.</p></li>
-          <li><h3>Wij gaan voor je zoeken</h3><p>Na jouw akkoord benaderen we bedrijven die bij je passen en solliciteren we namens jou.</p></li>
+          <li><h3>Een van onze medewerkers neemt contact met je op</h3></li>
+          <li><h3>Wij gaan voor je zoeken</h3></li>
           <li><h3>Je gaat op gesprek</h3><p>Ga je op de uitnodiging in? Dan betaal je vooraf ${fee} voor je eerste gesprek bij dat bedrijf.</p><a class="text-link" href="/je-sollicitatiegesprek">Bereid je gesprek voor ${arrow}</a></li>
         </ol>
       </section>
@@ -85,27 +85,9 @@ export function about(env: Env) {
       <div class="story-copy">
         <p>InternScout is begonnen bij onze studievereniging. Daar regelden we stages en afstudeeropdrachten voor medestudenten.</p>
         <p>Had iemand een leuke stage gehad? Dan wisten we bij wie we het volgende semester weer konden aankloppen. Zo bouwden we een netwerk op van bedrijven die graag met studenten werken.</p>
-        <p>Inmiddels helpt InternScout studenten in heel Nederland aan een meewerkstage, onderzoeksstage of afstudeeropdracht. We benaderen bedrijven, solliciteren namens jou en regelen de gesprekken.</p>
+        <p>Inmiddels helpen we studenten in heel Nederland aan een meewerkstage, onderzoeksstage of afstudeerplek.</p>
+        <p>We hebben veel ervaring met het formuleren van afstudeeropdrachten. Het kost vaak veel tijd om de wensen van je stagebedrijf af te stemmen op de eisen van je opleiding. We helpen je om op papier te zetten wat je gaat onderzoeken en wat je oplevert.</p>
         <a class="text-link" href="/contact">Neem contact met ons op ${arrow}</a>
-      </div>
-    </article>`,
-  });
-}
-
-export function graduation(env: Env) {
-  return page({
-    env, path: "/afstudeeropdracht",
-    body: `<article class="container story">
-      <h1>Waar ga jij <span class="marked">afstuderen?</span></h1>
-      <div class="story-copy">
-        <h2>Wat is een afstudeeropdracht?</h2>
-        <p>Je werkt aan een vraag van een bedrijf en laat daarmee zien wat je tijdens je opleiding hebt geleerd. Je onderzoekt bijvoorbeeld waarom klanten afhaken bij het afrekenen en test of een andere betaalpagina beter werkt.</p>
-        <h2>Waarom kost het zoveel tijd?</h2>
-        <p>Een bedrijf weet vaak al wat het wil uitzoeken. Je opleiding wil ook weten hoe je dat gaat doen en wat je straks oplevert. Het kost vaak veel tijd om de opdracht zo te formuleren dat je bedrijf én je opleiding ermee akkoord gaan.</p>
-        <p>Vraag daarom alvast de eisen van je opleiding op en neem ze mee naar je eerste gesprek. Bespreek ook of je bij de gegevens kunt die je nodig hebt.</p>
-        <h2>Waar helpen wij bij?</h2>
-        <p>We zoeken een bedrijf waar je kunt afstuderen en regelen het gesprek. De opdracht formuleer je nu nog zelf met het bedrijf en je opleiding. In de toekomst willen we je daar ook bij helpen.</p>
-        <a class="button button--primary" href="/aanmelden">Afstudeerplek zoeken ${arrow}</a>
       </div>
     </article>`,
   });

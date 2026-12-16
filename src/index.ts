@@ -3,7 +3,7 @@ import { publishedPhotoPaths } from "./experiences";
 import { handleIntake, sendPendingIntakeConfirmations } from "./intake";
 import type { Env } from "./platform";
 import { interviewGuide } from "./interview-guide";
-import { about, experiences, graduation, home, missingPage, privacy } from "./public-pages";
+import { about, experiences, home, missingPage, privacy } from "./public-pages";
 import { countReferral } from "./referrals";
 import { pages, robots, sitemap } from "./seo";
 import { handleWorkflow, runWorkflowCron } from "./workflow";
@@ -39,7 +39,8 @@ async function route(request: Request, env: Env): Promise<Response> {
       case "/wie-zijn-wij":
         return about(env);
       case "/afstudeeropdracht":
-        return graduation(env);
+      case "/afstudeeropdracht/":
+        return new Response(null, { status: 308, headers: { Location: "/wie-zijn-wij" + search } });
       case "/ervaringen":
         return experiences(env);
       case "/je-sollicitatiegesprek":

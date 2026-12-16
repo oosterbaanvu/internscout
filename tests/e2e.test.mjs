@@ -333,7 +333,7 @@ test('the sitemap and metadata cover only Dutch public pages and link the offici
   const sitemap = await runtime.request('/sitemap.xml');
   assert.match(sitemap.headers.get('content-type'), /application\/xml/);
   const locations = [...(await sitemap.text()).matchAll(/<loc>(.*?)<\/loc>/g)].map(([, url]) => url);
-  const paths = ['/', '/afstudeeropdracht', '/wie-zijn-wij', '/ervaringen', '/je-sollicitatiegesprek', '/aanmelden', '/contact', '/privacy'];
+  const paths = ['/', '/wie-zijn-wij', '/ervaringen', '/je-sollicitatiegesprek', '/aanmelden', '/contact', '/privacy'];
   assert.deepEqual(locations.sort(), paths.map(path => site + path).sort());
   const titles = new Set();
   const descriptions = new Set();
@@ -357,14 +357,21 @@ test('the sitemap and metadata cover only Dutch public pages and link the offici
       assert.equal(graph.find(item => item['@type'] === 'Service').provider['@id'], org['@id']);
     }
     assert.doesNotMatch(html, /veelgestelde-vragen|Veelgestelde vragen|op-de-fiets\.webp/);
-    if (path === '/afstudeeropdracht') assert.match(html, /In de toekomst willen we je daar ook bij helpen/);
-    if (path === '/wie-zijn-wij') assert.match(html, /studievereniging/);
+    assert.ok(!html.includes('href="/afstudeeropdracht'));
+    if (path === '/wie-zijn-wij') {
+      assert.match(html, /studievereniging/);
+      assert.match(html, /veel ervaring met het formuleren van afstudeeropdrachten/);
+      assert.match(html, /We helpen je om op papier te zetten/);
+      assert.doesNotMatch(html, /solliciteren namens jou|In de toekomst willen we/);
+    }
   }
   assert.equal(titles.size, paths.length);
   assert.equal(descriptions.size, paths.length);
-  const redirect = await runtime.request('/wie-zijn-wij/?utm_source=chatgpt.com');
-  assert.equal(redirect.status, 308);
-  assert.equal(redirect.headers.get('location'), '/wie-zijn-wij?utm_source=chatgpt.com');
+  for (const path of ['/wie-zijn-wij/', '/afstudeeropdracht', '/afstudeeropdracht/']) {
+    const redirect = await runtime.request(path + '?utm_source=chatgpt.com');
+    assert.equal(redirect.status, 308);
+    assert.equal(redirect.headers.get('location'), '/wie-zijn-wij?utm_source=chatgpt.com');
+  }
   for (const path of ['/niet-bestaand', '/veelgestelde-vragen', '/veelgestelde-vragen/', '/op-de-fiets.webp', '/opdracht/abc', '/beheer']) {
     assert.doesNotMatch(await expectStatus(await runtime.request(path), 404), /rel="canonical"|application\/ld\+json/);
   }
@@ -501,7 +508,8 @@ test('email-only intake forwards optional questions and the CV to the public con
   const home = await expectStatus(await runtime.request('/'), 200);
   assert.ok(home.includes('href="/contact">Contact</a>'));
   assert.ok(!home.includes(cvInbox));
-  assert.match(home, /Daarna neemt een van onze medewerkers contact met je op[\s\S]*Wij gaan voor je zoeken/);
+  assert.match(home, /Een van onze medewerkers neemt contact met je op[\s\S]*Wij gaan voor je zoeken/);
+  assert.doesNotMatch(home, /We mailen je|Je krijgt een bevestiging|Na jouw akkoord|solliciteren we namens jou/);
   const signupPage = await expectStatus(await runtime.request('/aanmelden'), 200);
   assert.match(signupPage, /Deel je cv en vertel wat je zoekt\.<\/p>/);
   assert.match(signupPage, /Waar heb je al gesolliciteerd\?/);
@@ -520,7 +528,7 @@ test('email-only intake forwards optional questions and the CV to the public con
   assert.equal(runtime.mailAttempts.length, 0);
   runtime.failedRecipients.add(cvInbox);
   await expectStatus(await submit(), 503);
-  assert.match(await expectStatus(await submit(), 200), /een van onze medewerkers contact met je op/);
+  assert.match(await expectStatus(await submit(), 200), /Een van onze medewerkers neemt contact met je op/);
   assert.equal(runtime.emails.length, 1);
   assert.equal(runtime.emails[0].to, cvInbox);
   assert.ok(runtime.emails[0].body.includes(`Heb je nog vragen?\n${question}`));

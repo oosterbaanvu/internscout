@@ -6,13 +6,9 @@ export const pages = {
     title: "Stage zoeken in Nederland",
     description: "InternScout zoekt een stage, onderzoeksstage of afstudeeropdracht voor je. Wij benaderen bedrijven en regelen je sollicitatiegesprekken. Aanmelden is gratis.",
   },
-  "/afstudeeropdracht": {
-    title: "Een afstudeeropdracht vinden",
-    description: "Wat is een afstudeeropdracht en wat moet je met je opleiding en het bedrijf afspreken? Lees hoe InternScout je helpt een afstudeerplek te vinden.",
-  },
   "/wie-zijn-wij": {
     title: "Wie zijn wij?",
-    description: "InternScout begon bij een studievereniging. Lees hoe we via de bedrijven die we daar leerden kennen nu ook andere studenten aan een stage helpen.",
+    description: "InternScout begon bij een studievereniging. Nu helpen we studenten in heel Nederland met het vinden van een stage en het formuleren van hun afstudeeropdracht.",
   },
   "/ervaringen": {
     title: "Ervaringen van studenten",
