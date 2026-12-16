@@ -263,6 +263,7 @@ function intakeBody(hidden, values = {}, pdf = fixturePdf()) {
     ...hidden,
     name: 'Student Test',
     email: 'student@example.test',
+    phone: '06 12345678',
     study_program: 'Informatica',
     institution: 'Universiteit Test',
     level: 'wo',
@@ -277,6 +278,7 @@ function intakeBody(hidden, values = {}, pdf = fixturePdf()) {
     education_requirements: 'Een begeleider met onderzoekservaring',
     current_applications: 'Een lopende aanvraag bij een zelfstandig gevonden organisatie',
     motivation: 'Ik wil werken aan betrouwbare, toegankelijke dataproducten.',
+    experience: 'Een datavisualisatieproject tijdens mijn bachelor.',
     ...values,
   };
   for (const [name, value] of Object.entries(fields)) form.set(name, value);
@@ -340,7 +342,8 @@ test('intake validates the PDF, retains the same submission, retries mail, and w
   });
 
   await expectStatus(await submit({}, 'Dit is geen PDF, ook met de juiste extensie.'), [400, 422]);
-  await expectStatus(await submit({ placement_type: 'traineeship' }), [400, 422]);
+  await expectStatus(await submit({ placement_type: '' }), [400, 422]);
+  await expectStatus(await submit({ phone: 'bel mij' }), [400, 422]);
   await expectStatus(await submit({}, fixturePdf(), 'https://extern.example'), [400, 403]);
   assert.equal(await runtime.db.prepare('SELECT COUNT(*) AS count FROM applications').first('count'), 0);
   assert.equal(runtime.mailAttempts.length, 0);
@@ -426,25 +429,32 @@ test('email-only intake forwards optional questions and the CV to the public con
   const home = await expectStatus(await runtime.request('/'), 200);
   assert.ok(home.includes('href="/contact">Contact</a>'));
   assert.ok(!home.includes(cvInbox));
-  assert.match(home, /Ontvang een bevestigingsmail[\s\S]*Wij gaan voor je zoeken/);
+  assert.match(home, /Je krijgt een bevestiging en we bellen je[\s\S]*een van onze medewerkers[\s\S]*Wij gaan voor je zoeken/);
   const signupPage = await expectStatus(await runtime.request('/aanmelden'), 200);
   assert.match(signupPage, /Deel je cv en vertel wat je zoekt\.<\/p>/);
   assert.match(signupPage, /Waar heb je al gesolliciteerd\?/);
   assert.match(signupPage, /Heb je nog vragen\?/);
+  assert.match(signupPage, /Hoe meer informatie je geeft, hoe beter we kunnen zoeken\./);
+  assert.match(signupPage, /Welke ervaring heb je hier al mee\?/);
+  assert.match(signupPage, /<input type="tel"[^>]*name="phone"[^>]*required/);
+  assert.match(signupPage, /<input type="text"[^>]*name="placement_type"/);
   const hidden = hiddenFields(signupPage);
   const question = 'Kan ik eerst even kennismaken via de chat?';
   const submit = (questions = question) => runtime.request('/aanmelden', {
     method: 'POST',
-    body: intakeBody(hidden, { questions }),
+    body: intakeBody(hidden, { questions, placement_type: 'Stage bij een gemeente' }),
   });
   await expectStatus(await submit('x'.repeat(2001)), 422);
   assert.equal(runtime.mailAttempts.length, 0);
   runtime.failedRecipients.add(cvInbox);
   await expectStatus(await submit(), 503);
-  assert.match(await expectStatus(await submit(), 200), /nemen per mail contact met je op/);
+  assert.match(await expectStatus(await submit(), 200), /een van onze medewerkers belt je/);
   assert.equal(runtime.emails.length, 1);
   assert.equal(runtime.emails[0].to, cvInbox);
   assert.ok(runtime.emails[0].body.includes(`Heb je nog vragen?\n${question}`));
+  assert.ok(runtime.emails[0].body.includes('Telefoonnummer\n06 12345678'));
+  assert.ok(runtime.emails[0].body.includes('Wat voor plek zoek je?\nStage bij een gemeente'));
+  assert.ok(runtime.emails[0].body.includes('Welke ervaring heb je hier al mee?\nEen datavisualisatieproject'));
   assert.equal(runtime.emails[0].attachments[0].bytes.toString(), fixturePdf());
   await runtime.cron();
 });
@@ -493,12 +503,15 @@ test('authenticated intake-to-agreement workflow, safe follow-up, and capped bil
   assert.doesNotMatch(await expectStatus(await runtime.request('/ervaringen'), 200), /Schrijf een review/);
   const { stored, submit } = await application(runtime, { level: 'Mbo 4' });
   assert.equal(stored.education_level, 'Mbo 4');
+  assert.equal(stored.phone, '06 12345678');
+  assert.equal(stored.placement_type, 'masterthesis');
+  assert.match(stored.experience, /datavisualisatieproject/);
   const email = stored.email;
   const applicationId = stored.id;
   const confirmationMail = runtime.emails.find(mail => mail.recipients.includes(email));
   assert.match(confirmationMail.text, /InternScout/);
-  assert.match(confirmationMail.text, /één keer €5 per bedrijf, na je eerste sollicitatiegesprek/i);
-  assert.match(confirmationMail.text, /Neem je vervolgens via ons een stage aan, dan komt daar €40 bij/);
+  assert.match(confirmationMail.text, /één keer €10 per bedrijf, na je eerste sollicitatiegesprek/i);
+  assert.match(confirmationMail.text, /Neem je vervolgens via ons een stage aan, dan komt daar €30 bij/);
   await expectStatus(await submit(), [200, 201, 202]);
   assert.equal(runtime.emails.length, 2, 'A duplicate registration cannot resend the CV or confirmation');
   assert.equal(await runtime.db.prepare('SELECT COUNT(*) AS count FROM applications').first('count'), 1);
@@ -511,6 +524,7 @@ test('authenticated intake-to-agreement workflow, safe follow-up, and capped bil
   await expectStatus(await runtime.request('/beheer', { token: accessToken({ exp: Math.floor(Date.now() / 1000) - 30 }) }), rejected);
   const admin = await expectStatus(await runtime.request('/beheer', { admin: true }), 200);
   assert.match(admin, /Data en toegankelijkheid/);
+  assert.match(admin, /06 12345678/);
   assert.match(admin, /Het cv is per mail verstuurd/);
   assert.doesNotMatch(admin, /Download cv/);
 
@@ -519,7 +533,7 @@ test('authenticated intake-to-agreement workflow, safe follow-up, and capped bil
   await expectStatus(await runtime.request(cvPath, { admin: true }), 404);
   const home = await expectStatus(await runtime.request('/'), 200);
   assert.ok(!home.includes(email) && !home.includes(stored.name) && !home.includes(stored.cv_key));
-  assert.deepEqual([...home.matchAll(/<dt>(€\d+)<\/dt>/g)].map(([, price]) => price), ['€0', '€5', '€50']);
+  assert.deepEqual([...home.matchAll(/<dt>(€\d+)<\/dt>/g)].map(([, price]) => price), ['€0', '€10', '€50']);
   assert.doesNotMatch(home, /Veelgestelde vragen|komt daar €35 bij|Persoonlijke stagezoekdienst/);
   const asset = await runtime.request('/site.css');
   assert.match(asset.headers.get('content-type') ?? '', /text\/css/);
@@ -625,48 +639,48 @@ test('authenticated intake-to-agreement workflow, safe follow-up, and capped bil
     await expectStatus(await runtime.request(rescheduledFollowup, { method: 'POST', body: held }), [200, 302, 303]);
   }));
   assert.equal(await interviewStatus(interview), 'held');
-  await totals(runtime, agreementId, { due_cents: 500 });
+  await totals(runtime, agreementId, { due_cents: 1000 });
 
   const secondRound = await addInterview(firstPlace);
   await correct(secondRound, 'held');
-  await totals(runtime, agreementId, { due_cents: 500 });
+  await totals(runtime, agreementId, { due_cents: 1000 });
   const otherTeam = await addPlace('A tweede team', 'internscout', '  BEDRIJF  a  ');
   await correct(await addInterview(otherTeam), 'held');
-  await totals(runtime, agreementId, { due_cents: 500 });
+  await totals(runtime, agreementId, { due_cents: 1000 });
   await correct(interview, 'cancelled');
-  await totals(runtime, agreementId, { due_cents: 500 });
+  await totals(runtime, agreementId, { due_cents: 1000 });
 
   await correct(await addInterview(await addPlace('Zelf', 'self')), 'held');
   await correct(await addInterview(await addPlace('Gemeld', 'disclosed')), 'held');
-  await totals(runtime, agreementId, { due_cents: 500 });
+  await totals(runtime, agreementId, { due_cents: 1000 });
 
   const secondPlace = await addPlace('B');
   await correct(await addInterview(secondPlace), 'held');
   await correct(await addInterview(await addPlace('C')), 'held');
-  await totals(runtime, agreementId, { due_cents: 1500 });
+  await totals(runtime, agreementId, { due_cents: 3000 });
   const payment = await adminForm(runtime, applicationId, 'payment');
-  await adminPost(runtime, payment, { invoiced: '15', paid: '5' });
+  await adminPost(runtime, payment, { invoiced: '30', paid: '10' });
   await totals(runtime, agreementId, {
-    due_cents: 1500, invoiced_cents: 1500, paid_cents: 500, outstanding_cents: 1000, to_invoice_cents: 0,
+    due_cents: 3000, invoiced_cents: 3000, paid_cents: 1000, outstanding_cents: 2000, to_invoice_cents: 0,
   });
 
   const placement = await adminForm(runtime, applicationId, 'placement', { placeId: secondPlace });
   await adminPost(runtime, placement, {}, [400, 422]);
-  await totals(runtime, agreementId, { due_cents: 1500 });
+  await totals(runtime, agreementId, { due_cents: 3000 });
   await adminPost(runtime, placement, { schoolApproved: 'on' });
   await adminPost(runtime, placement, { schoolApproved: 'on' });
   await totals(runtime, agreementId, {
-    due_cents: 5000, invoiced_cents: 1500, paid_cents: 500, outstanding_cents: 4500, to_invoice_cents: 3500,
+    due_cents: 5000, invoiced_cents: 3000, paid_cents: 1000, outstanding_cents: 4000, to_invoice_cents: 2000,
   });
 
   await adminPost(runtime, await adminForm(runtime, applicationId, 'placement', { placeId: secondPlace }), {});
-  await totals(runtime, agreementId, { due_cents: 1500 });
+  await totals(runtime, agreementId, { due_cents: 3000 });
   for (let index = 4; index <= 11; index++) {
     await correct(await addInterview(await addPlace(String(index))), 'held');
   }
   await totals(runtime, agreementId, { due_cents: 5000 });
-  await adminPost(runtime, await adminForm(runtime, applicationId, 'payment'), { invoiced: '51', paid: '5' }, [400, 422]);
-  await totals(runtime, agreementId, { due_cents: 5000, invoiced_cents: 1500, paid_cents: 500 });
+  await adminPost(runtime, await adminForm(runtime, applicationId, 'payment'), { invoiced: '51', paid: '10' }, [400, 422]);
+  await totals(runtime, agreementId, { due_cents: 5000, invoiced_cents: 3000, paid_cents: 1000 });
   await adminPost(runtime, await adminForm(runtime, applicationId, 'placement', { placeId: secondPlace }), { schoolApproved: 'on' });
   await totals(runtime, agreementId, { due_cents: 5000 });
 });

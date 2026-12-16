@@ -28,6 +28,8 @@
   "vars": {
     "INTAKE_EMAIL_ONLY": "true",
     "PAID_ENABLED": "false",
-    "INTRO_ENABLED": "false"
+    "INTRO_ENABLED": "false",
+    "CV_INBOX": "contact@intern-scout.nl",
+    "CONTACT_EMAIL": "contact@intern-scout.nl"
   }
 }

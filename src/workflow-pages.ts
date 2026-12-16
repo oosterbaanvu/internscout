@@ -38,6 +38,7 @@ interface ConversationPage extends Messages {
   date: string;
   status: ConversationStatus;
   chargePerCompany: boolean;
+  companyPriceCents: number;
   chargePerInterview: boolean;
   selected?: Exclude<ConversationStatus, 'scheduled'>;
 }
@@ -236,7 +237,7 @@ export function conversationPage(props: ConversationPage): string {
         </label>`).join('')}
       </fieldset>
       <p class="helper">${props.chargePerCompany
-        ? 'Je betaalt één keer €5 per bedrijf, na je eerste gevoerde gesprek daar. Een vervolggesprek bij hetzelfde bedrijf kost niets extra.'
+        ? `Je betaalt één keer €${props.companyPriceCents / 100} per bedrijf, na je eerste gevoerde gesprek daar. Een vervolggesprek bij hetzelfde bedrijf kost niets extra.`
         : props.chargePerInterview
         ? 'Voor een gevoerd sollicitatiegesprek dat wij voor je regelen betaal je €5, tot het maximum van €50 voor je traject.'
         : 'Voor een eerste gevoerd sollicitatiegesprek over een door ons aangedragen plek betaal je €5, tot het maximum van €50 voor je zoekopdracht.'} Een verplaatst of afgezegd gesprek kost niets.</p>

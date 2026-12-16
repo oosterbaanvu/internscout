@@ -27,7 +27,7 @@ De build bundelt de Worker zonder publicatie. Start de geplande taak in lokale o
 1. Maak in je Cloudflare-account een D1-database aan. Vul het D1-ID en de databanknaam in `wrangler.jsonc` in. D1 bewaart de aanvragen. De pdf gaat naar je zakelijke inbox.
 2. De Worker is bereikbaar op zijn `workers.dev`-adres. Voor een eigen HTTPS-domein configureer je een Custom Domain in `wrangler.jsonc` met `"routes": [{ "pattern": "jouw-echte-domein.nl", "custom_domain": true }]`. Zet `SITE_URL` op het adres dat je wilt gebruiken in e-mails.
 3. Maak in Cloudflare Zero Trust een zelfgehoste Access-app voor `/beheer` en de onderliggende paden. Stel een `Allow`-beleid in voor de eigen beheeraccounts. Geef de Worker het teamdomein (bijv. `https://jouwteam.cloudflareaccess.com`), de Audience (`ACCESS_AUD`) en e-mailadressen (`ADMIN_EMAILS`, kommagescheiden). De Worker controleert de handtekening van het Access-token, de uitgever, de vervaldatum, de Audience en het beheeradres.
-4. Stel [Gmail in](#mailen-via-gmail) of verifieer je eigen verzenddomein in Resend en stel `MAIL_FROM` en `RESEND_API_KEY` in. Voeg onder **Settings → Variables and Secrets** ook `CV_INBOX` toe met het adres dat de cv’s moet ontvangen. Controleer de pdf-bijlage en de bevestiging aan de student met een testaanvraag.
+4. Stel [Gmail in](#mailen-via-gmail) of verifieer je eigen verzenddomein in Resend en stel `MAIL_FROM` en `RESEND_API_KEY` in. `CV_INBOX` (het adres dat de cv’s ontvangt) en `CONTACT_EMAIL` staan in `wrangler.jsonc` en worden bij iedere deploy ingesteld. Controleer de pdf-bijlage en de bevestiging aan de student met een testaanvraag.
 5. Vul de echte handelsnaam, het adres, het KvK-nummer, een eventueel toepasselijk btw-nummer, de contactinformatie en de privacytekst in. Stel de gepubliceerde privacytekst in op het feitelijke proces voor aanvragen, cv's en bedrijfscontact.
 6. Pas de migraties toe op de bedoelde database. Publiceer vervolgens handmatig op het ingestelde domein wanneer je de instellingen hebt gecontroleerd.
 
@@ -53,10 +53,8 @@ Voor eventuele eerder in R2 ontvangen cv’s kan een bestaande private bucket op
    | --- | --- | --- |
    | `GMAIL_WEB_APP_URL` | Text | De gekopieerde `/exec`-URL |
    | `GMAIL_WEB_APP_SECRET` | Secret | Dezelfde sleutel als in Apps Script |
-   | `CV_INBOX` | Text | `contactinternscout@gmail.com` |
-   | `CONTACT_EMAIL` | Text | `contactinternscout@gmail.com` voor de contactlink op de site |
 
-   Laat `MAIL_REPLY_TO` leeg of vul het Gmail-adres in. Gmail verstuurt de mails vanuit het Google-account dat de webapp publiceerde. Stuur jezelf een testaanmelding met een eigen tweede e-mailadres en een test-pdf. Controleer of de aanvraag en de pdf in de InternScout-inbox aankomen. Met de D1-workflow aan kun je ook de automatische bevestiging in de tweede inbox testen.
+   `CV_INBOX` en `CONTACT_EMAIL` staan op `contact@intern-scout.nl` in `wrangler.jsonc`. Aanmeldingen en contactberichten gaan daarheen; Gmail blijft alleen de afzender. Laat `MAIL_REPLY_TO` leeg of vul het Gmail-adres in. Gmail verstuurt de mails vanuit het Google-account dat de webapp publiceerde. Stuur jezelf een testaanmelding met een eigen tweede e-mailadres en een test-pdf. Controleer of de aanvraag en de pdf in de InternScout-inbox aankomen. Met de D1-workflow aan kun je ook de automatische bevestiging in de tweede inbox testen.
 
 Op Windows kun je de sleutel in PowerShell maken als OpenSSL niet beschikbaar is.
 
@@ -72,9 +70,9 @@ Bewaar de sleutel alleen in Apps Script en als Cloudflare-secret. Google staat v
 
 De betaalde zoekopdracht staat standaard uit (`PAID_ENABLED=false`). Vrijblijvende aanvragen werken onafhankelijk. Laat de consumententeksten beoordelen, vul `AGREEMENT_TERMS` (waaronder hoe de student stopt), `AGREEMENT_WITHDRAWAL` en `AGREEMENT_VERSION` in en zet daarna `PAID_ENABLED=true` om persoonlijke opdrachten te kunnen versturen. Gebruik een nieuwe versie bij een inhoudelijke wijziging. De persoonlijke uitnodiging bevat de afgesproken criteria en voorwaarden. Het akkoord bewaart de exacte aanvaarde tekst en het acceptatietijdstip.
 
-De aanmeldmail bevat de werkwijze en volledige prijsuitleg. Voor nieuwe opdrachten betaal je één keer €5 per bedrijf, na het eerste gevoerde sollicitatiegesprek dat InternScout regelde. Kies in beheer dezelfde bedrijfsnaam voor iedere plek bij hetzelfde bedrijf. Bij een aangenomen stage via InternScout komt het totaal op €50 zodra eventuele vereiste opleidingsgoedkeuring rond is. Eerder gefactureerde gesprekskosten tellen mee. Het beheer houdt verschuldigd, gefactureerd en betaald apart. Facturen en betaalverzoeken worden handmatig verstuurd.
+De aanmeldmail bevat de werkwijze en volledige prijsuitleg. Voor nieuwe opdrachten betaal je één keer €10 per bedrijf, na het eerste gevoerde sollicitatiegesprek dat InternScout regelde. Kies in beheer dezelfde bedrijfsnaam voor iedere plek bij hetzelfde bedrijf. Bij een aangenomen stage via InternScout komt het totaal op €50 zodra eventuele vereiste opleidingsgoedkeuring rond is. Eerder gefactureerde gesprekskosten tellen mee. Het beheer houdt verschuldigd, gefactureerd en betaald apart. Facturen en betaalverzoeken worden handmatig verstuurd.
 
-Migratie `0007_company_pricing.sql` bewaart de eerdere prijsafspraak voor bestaande opdrachten. De eerdere uitnodigings- en Stripe-registraties blijven als gegevens in D1 staan. Rond eventueel lopende eerdere betaalafspraken af op basis van het oorspronkelijke akkoord.
+Migratie `0007_company_pricing.sql` bewaart de eerdere prijsafspraak voor bestaande opdrachten. Migratie `0008_company_price.sql` houdt €5 per bedrijf aan voor opdrachten van vóór de verhoging naar €10. De eerdere uitnodigings- en Stripe-registraties blijven als gegevens in D1 staan. Rond eventueel lopende eerdere betaalafspraken af op basis van het oorspronkelijke akkoord.
 
 ## Teams-kennismaking
 

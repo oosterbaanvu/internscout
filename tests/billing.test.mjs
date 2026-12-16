@@ -7,6 +7,7 @@ import { getBalance, saveBalance } from '../src/billing.ts';
 const migration = readFileSync(new URL('../migrations/0003_workflow.sql', import.meta.url), 'utf8');
 const interviewPricing = readFileSync(new URL('../migrations/0005_interview_pricing.sql', import.meta.url), 'utf8');
 const companyPricing = readFileSync(new URL('../migrations/0007_company_pricing.sql', import.meta.url), 'utf8');
+const companyPrice = readFileSync(new URL('../migrations/0008_company_price.sql', import.meta.url), 'utf8');
 const time = '2026-03-16T12:00:00.000Z';
 
 function fixture(t) {
@@ -18,6 +19,7 @@ function fixture(t) {
   sqlite.prepare('INSERT INTO agreements VALUES (?, ?)').run('waiting', null);
   sqlite.exec(interviewPricing);
   sqlite.exec(companyPricing);
+  sqlite.exec(companyPrice);
 
   return {
     sqlite,
@@ -127,7 +129,7 @@ test('new agreements include each held interview, including rounds for the same 
   assert.equal((await getBalance(db, 'new')).due_cents, 5000);
 });
 
-test('company pricing counts each company once across its interviews and openings', async (t) => {
+test('earlier company agreements keep 5 euros per company', async (t) => {
   const { db, sqlite } = fixture(t);
   sqlite.prepare('INSERT INTO agreements (id, consented_at, charge_per_company) VALUES (?, ?, 1)').run('company', time);
   addOpportunity(sqlite, 'team1', 'company', 'internscout', 'company one');
@@ -143,4 +145,21 @@ test('company pricing counts each company once across its interviews and opening
     { invoiced_cents: 1000, paid_cents: 1000 }), true);
   sqlite.prepare('INSERT INTO placements VALUES (?, ?, ?)').run('company', 'team3', time);
   assert.equal((await getBalance(db, 'company')).to_invoice_cents, 4000);
+});
+
+test('new company agreements charge 10 euros per company, up to 50 euros', async (t) => {
+  const { db, sqlite } = fixture(t);
+  sqlite.prepare('INSERT INTO agreements (id, consented_at, charge_per_company, company_price_cents) VALUES (?, ?, 1, 1000)').run('ten', time);
+  addOpportunity(sqlite, 'team1', 'ten', 'internscout', 'company one');
+  addOpportunity(sqlite, 'team2', 'ten', 'internscout', 'company one');
+  addInterview(sqlite, 'round1', 'team1', 'held');
+  addInterview(sqlite, 'round2', 'team2', 'held');
+  assert.equal((await getBalance(db, 'ten')).due_cents, 1000);
+  for (let i = 2; i <= 6; i++) {
+    addOpportunity(sqlite, `other${i}`, 'ten', 'internscout', `company ${i}`);
+    addInterview(sqlite, `held${i}`, `other${i}`, 'held');
+  }
+  assert.equal((await getBalance(db, 'ten')).due_cents, 5000);
+  sqlite.prepare('INSERT INTO placements VALUES (?, ?, ?)').run('ten', 'team1', time);
+  assert.equal((await getBalance(db, 'ten')).due_cents, 5000);
 });

@@ -51,11 +51,17 @@ if (form) {
     return [...section.querySelectorAll('input:not([type="hidden"]), select, textarea')];
   }
 
+  function validPhone(value) {
+    const digits = value.replace(/\D/g, '').length;
+    return /^\+?[\d\s().-]+$/.test(value) && digits >= 8 && digits <= 15;
+  }
+
   function validationMessage(input) {
     if (input.required && !input.value.trim()) return input.type === 'file' ? 'Voeg je cv als pdf toe.' : 'Vul dit veld in.';
     if (input.type === 'file' && input.files[0]?.size > maximumCvBytes) return 'Je cv mag maximaal 5 MB zijn.';
     if (input.type === 'file' && input.files[0] && !/\.pdf$/i.test(input.files[0].name)) return 'Kies een cv als pdf.';
     if (input.type === 'email' && input.validity.typeMismatch) return 'Vul een geldig e-mailadres in.';
+    if (input.type === 'tel' && input.value.trim() && !validPhone(input.value.trim())) return 'Vul een geldig telefoonnummer in.';
     if (input.type === 'url' && input.validity.typeMismatch) return 'Vul een geldige LinkedIn-link in die begint met https://.';
     if (input.type === 'number' && !input.validity.valid) return 'Vul een heel aantal minuten tussen 0 en 240 in.';
     if (input.maxLength > 0 && input.value.length > input.maxLength) return `Gebruik maximaal ${input.maxLength} tekens.`;

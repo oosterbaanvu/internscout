@@ -26,12 +26,12 @@ export function home(env: Env) {
           <h2 id="tarieven">Wat kost het?</h2>
           <dl>
             <div class="hero-price"><dt>€0</dt><dd>Aanmelden en zoeken</dd></div>
-            <div class="hero-price"><dt>€5</dt><dd>Voor je eerste sollicitatiegesprek bij een bedrijf</dd></div>
+            <div class="hero-price"><dt>€10</dt><dd>Voor je eerste sollicitatiegesprek bij een bedrijf</dd></div>
             <div class="hero-price"><dt>€50</dt><dd class="hero-price-total">
               <span>Totaal bij een stage via ons, inclusief gesprekskosten</span>
               <details class="price-example" data-price-example>
                 <summary aria-label="Uitleg over gesprekskosten"><span aria-hidden="true">i</span></summary>
-                <p>Betaal €5 om je eerste sollicitatiegesprek bij een bedrijf vrij te geven. Elk volgend gesprek bij hetzelfde bedrijf is gratis. Die €5 telt mee voor het totaal van €50 als je via ons een stage aanneemt. Heb je bij twee verschillende bedrijven een gesprek gehad en neem je via ons een stage aan? Dan heb je al €10 betaald en betaal je nog €40.</p>
+                <p>Betaal €10 om je eerste sollicitatiegesprek bij een bedrijf vrij te geven. Elk volgend gesprek bij hetzelfde bedrijf is gratis. Die €10 telt mee voor het totaal van €50 als je via ons een stage aanneemt. Heb je bij twee verschillende bedrijven een gesprek gehad en neem je via ons een stage aan? Dan heb je al €20 betaald en betaal je nog €30.</p>
               </details>
             </dd></div>
           </dl>
@@ -43,9 +43,9 @@ export function home(env: Env) {
           <h2 id="werkwijze">Zo werkt InternScout</h2>
           <ol class="steps-list" role="list">
             <li><h3>Deel je cv en vertel wat je zoekt</h3></li>
-            <li><h3>Ontvang een bevestigingsmail</h3><p>We sturen je een mail met informatie over je aanmelding en de volgende stappen.</p></li>
+            <li><h3>Je krijgt een bevestiging en we bellen je</h3><p>We sturen je een mail met informatie over je aanmelding. Daarna belt een van onze medewerkers je om je wensen en de volgende stappen door te nemen.</p></li>
             <li><h3>Wij gaan voor je zoeken</h3></li>
-            <li><h3>Hopelijk hebben we snel een sollicitatiegesprek voor je</h3><p>Jij beslist of je het gesprek wilt. Voor je eerste gesprek bij dat bedrijf betaal je vooraf €5.</p><p><a class="text-link" href="/je-sollicitatiegesprek">Bereid je gesprek voor</a></p></li>
+            <li><h3>Hopelijk hebben we snel een sollicitatiegesprek voor je</h3><p>Jij beslist of je het gesprek wilt. Voor je eerste gesprek bij dat bedrijf betaal je vooraf €10.</p><p><a class="text-link" href="/je-sollicitatiegesprek">Bereid je gesprek voor</a></p></li>
           </ol>
         </div>
       </section>

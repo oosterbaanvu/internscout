@@ -6,7 +6,7 @@ import type { Env } from './platform';
 import { adminPage, agreementPage, conversationPage } from './workflow-pages';
 import type { AdminApplication, AdminPlace, Detail } from './workflow-pages';
 
-import { PRICE_TERMS } from './pricing';
+import { COMPANY_PRICE_CENTS, PRICE_TERMS } from './pricing';
 
 const WORK_TERMS = 'Je geeft InternScout toestemming om passende teams te zoeken en namens jou te benaderen, je cv en sollicitatiebrieven op basis van door jou aangeleverde feiten redactioneel aan te passen, de afgesproken gegevens met passende werkgevers te delen, correspondentie te voeren, reacties op te volgen en gesprekken te plannen. Jij bepaalt met welke werkgevers je wilt spreken en welke plek je aanvaardt.';
 const DAY = 86_400_000;
@@ -17,6 +17,7 @@ interface Applicant {
   created_at: string;
   name: string;
   email: string;
+  phone: string | null;
   study_program: string;
   institution: string;
   education_level: string | null;
@@ -33,6 +34,7 @@ interface Applicant {
   education_requirements: string | null;
   current_applications: string | null;
   motivation: string;
+  experience: string | null;
   introduction_requested_at: string | null;
 }
 
@@ -89,6 +91,7 @@ interface Interview {
   email: string;
   charge_unit: 'opportunity' | 'interview';
   charge_per_company: number;
+  company_price_cents: number;
 }
 
 interface MailRow {
@@ -118,6 +121,7 @@ function unavailable(env: Env, kind: 'agreement' | 'conversation'): Response {
 
 function appFields(app: Applicant): Detail[] {
   return [
+    ...(app.phone ? [{ label: 'Telefoonnummer', value: app.phone }] : []),
     ...(app.study_program ? [{ label: 'Opleiding', value: app.study_program }] : []),
     ...(app.institution ? [{ label: 'Onderwijsinstelling', value: app.institution }] : []),
     ...(app.education_level ? [{ label: 'Onderwijsniveau', value: app.education_level }] : []),
@@ -131,6 +135,7 @@ function appFields(app: Applicant): Detail[] {
     { label: 'Opleidingseisen', value: app.education_requirements || 'Niet opgegeven' },
     { label: 'Lopende sollicitaties', value: app.current_applications || 'Niet opgegeven' },
     { label: 'Gewenst werk', value: app.motivation },
+    ...(app.experience ? [{ label: 'Ervaring', value: app.experience }] : []),
     ...app.linkedin_url ? [{ label: 'LinkedIn', value: app.linkedin_url }] : [],
   ];
 }
@@ -152,7 +157,7 @@ function agreementConfiguration(env: Env): Omit<Snapshot, 'profile'> | null {
       ...COMPANY_VAT?.trim() ? [{ label: 'Btw-identificatienummer', value: COMPANY_VAT }] : [],
     ],
     terms: AGREEMENT_TERMS, withdrawal: AGREEMENT_WITHDRAWAL, privacy: PRIVACY_TEXT,
-    version: `bedrijven-1 / ${AGREEMENT_VERSION}`, priceTerms: PRICE_TERMS, work: WORK_TERMS,
+    version: `bedrijven-2 / ${AGREEMENT_VERSION}`, priceTerms: PRICE_TERMS, work: WORK_TERMS,
   };
 }
 
@@ -294,9 +299,9 @@ async function offerAgreement(env: Env, app: Applicant, form: FormData): Promise
     env.DB.prepare(`UPDATE workflow_mail SET cancelled_at = ?, recipient = NULL, body = NULL
       WHERE kind = 'offer' AND sent_at IS NULL AND agreement_id IN (${old}) ${createGuard}`).bind(now, app.id, id, id),
     env.DB.prepare(`UPDATE agreements SET superseded_at = ? WHERE id IN (${old}) ${createGuard}`).bind(now, app.id, id, id),
-    env.DB.prepare(`INSERT INTO agreements (id, application_id, token_hash, token_expires_at, created_at, start_date, end_date, profile, snapshot, charge_per_company)
-      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, 1 WHERE NOT EXISTS (SELECT 1 FROM agreements WHERE application_id = ? AND superseded_at IS NULL)
-      ON CONFLICT(id) DO NOTHING`).bind(id, app.id, hash, expires, now, start, end, profile, JSON.stringify(snapshot), app.id),
+    env.DB.prepare(`INSERT INTO agreements (id, application_id, token_hash, token_expires_at, created_at, start_date, end_date, profile, snapshot, charge_per_company, company_price_cents)
+      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ? WHERE NOT EXISTS (SELECT 1 FROM agreements WHERE application_id = ? AND superseded_at IS NULL)
+      ON CONFLICT(id) DO NOTHING`).bind(id, app.id, hash, expires, now, start, end, profile, JSON.stringify(snapshot), COMPANY_PRICE_CENTS, app.id),
     env.DB.prepare(`INSERT INTO workflow_mail (id, kind, agreement_id, recipient, subject, body, created_at, next_attempt_at)
       SELECT ?, 'offer', ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM agreements WHERE id = ? AND token_hash = ?)
       ON CONFLICT(id) DO NOTHING`).bind(`offer-${id}`, id, app.email, 'Bekijk je persoonlijke zoekopdracht bij InternScout',
@@ -423,7 +428,7 @@ async function handleAgreement(request: Request, env: Env, token: string): Promi
 const interviewSelection = `SELECT interviews.*, opportunities.agreement_id, opportunities.title,
   CASE WHEN opportunities.company IS NOT NULL AND opportunities.company <> opportunities.team
     THEN opportunities.company || ' · ' || opportunities.team ELSE opportunities.team END AS team,
-  agreements.charge_unit, agreements.charge_per_company,
+  agreements.charge_unit, agreements.charge_per_company, agreements.company_price_cents,
   applications.email FROM interviews JOIN opportunities ON opportunities.id = interviews.opportunity_id
   JOIN agreements ON agreements.id = opportunities.agreement_id
   JOIN applications ON applications.id = agreements.application_id`;
@@ -471,7 +476,7 @@ async function handleConversation(request: Request, env: Env, token: string): Pr
   }
   return privatePage(env, 'Gespreksbevestiging', conversationPage({
     action: `/gesprek/${token}`, csrf, team: interview.team, place: interview.title, date: interview.scheduled_at,
-    status: interview.status, chargePerCompany: Boolean(interview.charge_per_company),
+    status: interview.status, chargePerCompany: Boolean(interview.charge_per_company), companyPriceCents: interview.company_price_cents,
     chargePerInterview: interview.charge_unit === 'interview', selected, notice, error,
   }), error ? 400 : 200);
 }
@@ -493,7 +498,7 @@ async function currentAgreement(env: Env, appId: string): Promise<Agreement | nu
 
 function agreementStatus(agreement: Agreement | undefined, now: string, app: Applicant): AdminApplication['agreement'] {
   if (!agreement) {
-    const labels = ['Soort plek', 'Richting of onderwerp', 'Startperiode', 'Duur', 'Zoekregio', 'Vervoermiddel', 'Maximale enkele reistijd', 'Opleidingseisen', 'Lopende sollicitaties', 'Gewenst werk'];
+    const labels = ['Soort plek', 'Richting of onderwerp', 'Startperiode', 'Duur', 'Zoekregio', 'Vervoermiddel', 'Maximale enkele reistijd', 'Opleidingseisen', 'Lopende sollicitaties', 'Gewenst werk', 'Ervaring'];
     const profile = appFields(app).filter(item => labels.includes(item.label))
       .map(item => item.label + ': ' + item.value).join('\n');
     return { status: 'none', profile };

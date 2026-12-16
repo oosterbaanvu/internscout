@@ -79,14 +79,19 @@ function validLinkedInUrl(value: string): boolean {
   }
 }
 
+function validPhone(value: string): boolean {
+  const digits = value.replace(/\D/g, '').length;
+  return /^\+?[\d\s().-]+$/.test(value) && digits >= 8 && digits <= 15;
+}
+
 function validateFields(data: FormData): { values: FieldValues; errors: FieldValues } {
   const values: FieldValues = {};
   const errors: FieldValues = {};
   for (const field of fields.flat()) {
     if (field.type === 'file') continue;
     const value = formString(data, field.name);
-    // Keep retries of existing applications stable when the new field is empty.
-    if (field.name === 'questions' && !value) continue;
+    // Keep retries of existing applications stable when the newer optional fields are empty.
+    if ((field.name === 'questions' || field.name === 'experience') && !value) continue;
     values[field.name] = value.slice(0, (field.maxLength ?? 40) + 1);
     if (!value) {
       if (!field.optional) errors[field.name] = 'Vul dit veld in.';
@@ -96,6 +101,8 @@ function validateFields(data: FormData): { values: FieldValues; errors: FieldVal
       errors[field.name] = 'Kies een optie uit de lijst.';
     } else if (field.type === 'email' && !/^[^@\s,<>;]+@[^@\s,<>;]+\.[^@\s,<>;]+$/.test(value)) {
       errors[field.name] = 'Vul een geldig e-mailadres in.';
+    } else if (field.type === 'tel' && !validPhone(value)) {
+      errors[field.name] = 'Vul een geldig telefoonnummer in.';
     } else if (field.type === 'url' && !validLinkedInUrl(value)) {
       errors[field.name] = 'Vul een geldige LinkedIn-link in die begint met https://.';
     } else if (field.type === 'number' && (!/^\d{1,3}$/.test(value) || Number(value) > 240)) {
@@ -300,7 +307,7 @@ async function submitIntake(request: Request, env: Env): Promise<Response> {
     if (!await forwardIntake(env, inbox, id, values, cv)) {
       return formError(request, env, 503, CV_RETRY_MESSAGE, { id, values });
     }
-    const message = 'We bekijken je aanmelding en nemen per mail contact met je op.';
+    const message = 'Je ontvangt een bevestigingsmail en een van onze medewerkers belt je om je wensen door te nemen.';
     if (wantsJson(request)) return json({ confirmationMessage: message, introduction: null }, 200);
     return completionPage(env, message, null);
   }
@@ -310,15 +317,15 @@ async function submitIntake(request: Request, env: Env): Promise<Response> {
     const payloadHash = await hashToken(JSON.stringify([values, cvHash, cv.filename]));
     const cvKey = `${EMAILED_CV_PREFIX}${id}`;
     await env.DB.prepare(`
-      INSERT INTO applications (id, created_at, payload_sha256, name, email, study_program, institution, education_level, linkedin_url,
+      INSERT INTO applications (id, created_at, payload_sha256, name, email, phone, study_program, institution, education_level, linkedin_url,
         cv_key, cv_filename, cv_sha256, placement_type, subject, start_period, duration, region, transport, max_travel_minutes,
-        education_requirements, current_applications, motivation)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        education_requirements, current_applications, motivation, experience)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO NOTHING
-    `).bind(id, new Date().toISOString(), payloadHash, values.name, values.email, values.study_program, values.institution,
+    `).bind(id, new Date().toISOString(), payloadHash, values.name, values.email, values.phone, values.study_program, values.institution,
       values.level || null, values.linkedin_url || null, cvKey, cv.filename, cvHash, values.placement_type, values.subject, values.start_period,
       values.duration, values.region, values.transport, Number(values.max_travel_minutes), values.education_requirements || null,
-      values.current_applications || null, values.motivation).run();
+      values.current_applications || null, values.motivation, values.experience || null).run();
 
     const existing = await env.DB.prepare('SELECT payload_sha256, stored_at, created_at FROM applications WHERE id = ?').bind(id)
       .first<{ payload_sha256: string; stored_at: string | null; created_at: string }>();

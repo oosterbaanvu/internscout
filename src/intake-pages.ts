@@ -6,7 +6,7 @@ export const MAX_CV_BYTES = 5 * 1024 * 1024;
 interface Field {
   name: string;
   label: string;
-  type?: 'email' | 'url' | 'select' | 'file' | 'number' | 'textarea';
+  type?: 'email' | 'tel' | 'url' | 'select' | 'file' | 'number' | 'textarea';
   maxLength?: number;
   optional?: boolean;
   autocomplete?: string;
@@ -19,6 +19,7 @@ export const fields: ReadonlyArray<ReadonlyArray<Field>> = [
   [
     { name: 'name', label: 'Naam', autocomplete: 'name', maxLength: 120 },
     { name: 'email', label: 'E-mailadres', type: 'email', autocomplete: 'email', maxLength: 254 },
+    { name: 'phone', label: 'Telefoonnummer', type: 'tel', autocomplete: 'tel', maxLength: 30, helper: 'Een van onze medewerkers belt je na je aanmelding.' },
     { name: 'study_program', label: 'Opleiding', optional: true, maxLength: 160 },
     { name: 'institution', label: 'Onderwijsinstelling', optional: true, maxLength: 160 },
     { name: 'level', label: 'Opleidingsniveau', optional: true, maxLength: 80 },
@@ -26,10 +27,8 @@ export const fields: ReadonlyArray<ReadonlyArray<Field>> = [
     { name: 'cv', label: 'Cv als pdf', type: 'file', wide: true, helper: 'Maximaal 5 MB. Je cv gaat naar onze zakelijke inbox.' },
   ],
   [
-    { name: 'placement_type', label: 'Wat voor plek zoek je?', type: 'select', options: [
-      ['meewerkstage', 'Meewerkstage'], ['onderzoeksstage', 'Onderzoeksstage'],
-      ['afstudeeropdracht', 'Afstudeeropdracht'], ['masterthesis', 'Masterthesis'],
-    ] },
+    { name: 'placement_type', label: 'Wat voor plek zoek je?', maxLength: 160,
+      helper: 'Bijvoorbeeld een meewerkstage, onderzoeksstage, afstudeeropdracht of masterthesis.' },
     { name: 'subject', label: 'Richting of onderwerp', maxLength: 200 },
     { name: 'start_period', label: 'Startperiode', maxLength: 100 },
     { name: 'duration', label: 'Duur', maxLength: 100 },
@@ -39,6 +38,8 @@ export const fields: ReadonlyArray<ReadonlyArray<Field>> = [
     ] },
     { name: 'max_travel_minutes', label: 'Maximale enkele reistijd (minuten)', type: 'number' },
     { name: 'motivation', label: 'Waar zou je tijdens je stage of afstudeeropdracht graag aan werken?', type: 'textarea', maxLength: 3000, wide: true },
+    { name: 'experience', label: 'Welke ervaring heb je hier al mee?', type: 'textarea', maxLength: 2000, optional: true, wide: true,
+      helper: 'Bijvoorbeeld uit je opleiding, projecten, een bijbaan of vrijwilligerswerk.' },
     { name: 'education_requirements', label: 'Eisen vanuit je opleiding', type: 'textarea', maxLength: 2000, optional: true },
     { name: 'current_applications', label: 'Waar heb je al gesolliciteerd?', type: 'textarea', maxLength: 2000, optional: true },
     { name: 'questions', label: 'Heb je nog vragen?', type: 'textarea', maxLength: 2000, optional: true, wide: true },
@@ -118,6 +119,7 @@ export function intakePage(env: Env, state: FormState = {}): Response {
           </section>
           <section class="intake-step" data-intake-step="2" aria-labelledby="stage-title">
             <h2 id="stage-title" tabindex="-1">Wat zoek je?</h2>
+            <p class="intake-step-intro">Hoe meer informatie je geeft, hoe beter we kunnen zoeken.</p>
             <div class="form-grid">${fields[1].map(field => renderField(field, values, errors)).join('')}</div>
             <div class="intake-submit-note"><p>Aanmelden is gratis.</p><p>Lees hoe wij je gegevens gebruiken in onze <a class="text-link" href="/privacy">privacyverklaring</a>.</p></div>
             <div class="intake-actions">
