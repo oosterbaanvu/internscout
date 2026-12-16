@@ -343,7 +343,11 @@ test('the sitemap and metadata cover only Dutch public pages and link the offici
     assert.ok(html.includes(`<link rel="canonical" href="${site}${path}">`));
     assert.ok(html.includes(`hreflang="nl-NL" href="${site}${path}">`));
     assert.ok(html.includes(`href="${trustpilot}"`));
-    assert.doesNotMatch(html, /belt je|we bellen je|betaal je vooraf|€5\b/);
+    assert.doesNotMatch(html, /belt je|we bellen je|na je eerste gesprek|€5\b/i);
+    const navigation = html.match(/<nav class="site-nav".*?<\/nav>/s)[0];
+    const current = path === '/je-sollicitatiegesprek' ? ' aria-current="page"' : '';
+    assert.ok(navigation.includes(`href="/je-sollicitatiegesprek"${current}>Je sollicitatiegesprek</a>`));
+    assert.match(html, /<footer[^>]*>.*?href="\/je-sollicitatiegesprek">Je sollicitatiegesprek<\/a>/s);
     titles.add(html.match(/<title>([^<]+)<\/title>/)[1]);
     descriptions.add(html.match(/<meta name="description" content="([^"]+)">/)[1]);
     if (path === '/' || path === '/wie-zijn-wij') {
@@ -602,6 +606,9 @@ test('authenticated intake-to-agreement workflow, safe follow-up, and capped bil
   const home = await expectStatus(await runtime.request('/'), 200);
   assert.ok(!home.includes(email) && !home.includes(stored.name) && !home.includes(stored.cv_key));
   assert.deepEqual([...home.matchAll(/<dt>(€\d+)<\/dt>/g)].map(([, price]) => price), ['€0', '€10', '€50']);
+  assert.match(home, /<dt>€10<\/dt><dd>Vóór je eerste gesprek bij een bedrijf<\/dd>/);
+  assert.match(home, /betaal je vooraf €10 per bedrijf/);
+  assert.match(home, /betaal je vooraf €10 voor je eerste gesprek bij dat bedrijf/);
   const headline = home.match(/<h1[^>]*>(.*?)<\/h1>/s)[1];
   assert.deepEqual([...headline.matchAll(/>([a-z]+)\.<\/span>/g)].map(([, word]) => word), ['stage', 'internship', 'afstudeeronderzoek']);
   assert.match(home, /class="hero-rotation" aria-controls="hoofdkop"/);

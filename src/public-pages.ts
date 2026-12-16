@@ -6,7 +6,7 @@ import { reviewUrl, trustpilotUrl } from "./seo";
 
 const arrow = '<span class="arrow" aria-hidden="true">→</span>';
 const fee = `€${COMPANY_PRICE_CENTS / 100}`;
-const priceExample = `Stel, je gaat bij twee bedrijven op gesprek. Dan betaal je ${fee} per bedrijf, dus €20. Neem je een van die stages aan? Dan betaal je nog €30. Een tweede gesprek bij hetzelfde bedrijf kost niets extra.`;
+const priceExample = `Ga je bij twee bedrijven op gesprek? Dan betaal je vooraf ${fee} per bedrijf, dus €20 in totaal. Een vervolggesprek bij hetzelfde bedrijf is gratis. Neem je een van die stages aan? Dan betaal je nog €30.`;
 
 export function home(env: Env) {
   const latest = publishedExperiences[0];
@@ -44,7 +44,7 @@ export function home(env: Env) {
           <h2 id="tarieven">Wat kost het?</h2>
           <dl>
             <div class="price"><dt>€0</dt><dd>Aanmelden en zoeken</dd></div>
-            <div class="price"><dt>${fee}</dt><dd>Na je eerste gesprek bij een bedrijf</dd></div>
+            <div class="price"><dt>${fee}</dt><dd>Vóór je eerste gesprek bij een bedrijf</dd></div>
             <div class="price"><dt>€50</dt><dd>Totaal bij een stage via ons, inclusief gesprekken
               <details class="price-example" data-price-example>
                 <summary aria-label="Rekenvoorbeeld gesprekskosten">i</summary>
@@ -61,7 +61,7 @@ export function home(env: Env) {
           <li><h3>Je meldt je aan</h3><p>Stuur je cv mee en vertel waar en wanneer je stage wilt lopen.</p></li>
           <li><h3>We mailen je</h3><p>Je krijgt een bevestiging van je aanmelding. Daarna neemt een van onze medewerkers contact met je op om je wensen en de volgende stappen door te nemen.</p></li>
           <li><h3>Wij gaan voor je zoeken</h3><p>Na jouw akkoord benaderen we bedrijven die bij je passen en solliciteren we namens jou.</p></li>
-          <li><h3>Je gaat op gesprek</h3><p>Wil een bedrijf je spreken? Jij beslist of je op de uitnodiging ingaat.</p><a class="text-link" href="/je-sollicitatiegesprek">Bereid je gesprek voor ${arrow}</a></li>
+          <li><h3>Je gaat op gesprek</h3><p>Ga je op de uitnodiging in? Dan betaal je vooraf ${fee} voor je eerste gesprek bij dat bedrijf.</p><a class="text-link" href="/je-sollicitatiegesprek">Bereid je gesprek voor ${arrow}</a></li>
         </ol>
       </section>
 

@@ -18,6 +18,7 @@ function wordmark() {
 
 const navigation: [PublicPath, string][] = [
   ["/afstudeeropdracht", "Afstudeeropdracht"],
+  ["/je-sollicitatiegesprek", "Je sollicitatiegesprek"],
   ["/wie-zijn-wij", "Wie zijn wij"],
   ["/ervaringen", "Ervaringen"],
   ["/contact", "Contact"],
