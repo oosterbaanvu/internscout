@@ -14,10 +14,6 @@ export const pages = {
     title: "Wie zijn wij?",
     description: "InternScout begon bij een studievereniging. Lees hoe we via de bedrijven die we daar leerden kennen nu ook andere studenten aan een stage helpen.",
   },
-  "/veelgestelde-vragen": {
-    title: "Veelgestelde vragen over stagebemiddeling",
-    description: "Wie solliciteert er voor je, wat betaal je per gesprek en wat als je zelf een stage vindt? Antwoorden op vragen van studenten over InternScout.",
-  },
   "/ervaringen": {
     title: "Ervaringen van studenten",
     description: "Heb je via InternScout een stage of afstudeeropdracht gezocht? Deel je ervaring en help andere studenten bij hun keuze.",

@@ -12,7 +12,7 @@ type PageOptions = ({ path: PublicPath; title?: never } | { title: string; path?
 
 function wordmark() {
   return `<a class="wordmark" href="/" aria-label="InternScout, voorpagina">
-    <img src="/internscout.svg" alt="InternScout" width="246" height="48">
+    <img src="/internscout.svg" alt="InternScout" width="298" height="48">
   </a>`;
 }
 
@@ -20,7 +20,6 @@ const navigation: [PublicPath, string][] = [
   ["/afstudeeropdracht", "Afstudeeropdracht"],
   ["/wie-zijn-wij", "Wie zijn wij"],
   ["/ervaringen", "Ervaringen"],
-  ["/veelgestelde-vragen", "Veelgestelde vragen"],
   ["/contact", "Contact"],
 ];
 

@@ -3,13 +3,13 @@ import { publishedPhotoPaths } from "./experiences";
 import { handleIntake, sendPendingIntakeConfirmations } from "./intake";
 import type { Env } from "./platform";
 import { interviewGuide } from "./interview-guide";
-import { about, experiences, faq, graduation, home, missingPage, privacy } from "./public-pages";
+import { about, experiences, graduation, home, missingPage, privacy } from "./public-pages";
 import { countReferral } from "./referrals";
 import { pages, robots, sitemap } from "./seo";
 import { handleWorkflow, runWorkflowCron } from "./workflow";
 
 const staticPaths = new Set([
-  "/internscout.svg", "/favicon.svg", "/op-de-fiets.webp",
+  "/internscout.svg", "/favicon.svg", "/roeterseiland.avif", "/roeterseiland-klein.avif", "/roeterseiland.webp",
   "/site.css", "/site.js", "/intake.css", "/intake.js", "/workflow.css",
   "/fonts/dm-sans-latin.woff2", "/fonts/OFL.txt",
 ]);
@@ -40,8 +40,6 @@ async function route(request: Request, env: Env): Promise<Response> {
         return about(env);
       case "/afstudeeropdracht":
         return graduation(env);
-      case "/veelgestelde-vragen":
-        return faq(env);
       case "/ervaringen":
         return experiences(env);
       case "/je-sollicitatiegesprek":

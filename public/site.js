@@ -49,3 +49,32 @@ if (example) {
     if (event.key === "Escape" && example.open) example.open = false;
   });
 }
+
+const rotation = document.querySelector(".hero-rotation");
+const words = document.querySelectorAll(".hero-words > span");
+
+if (rotation && words.length > 1) {
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  let index = 0;
+  let timer;
+
+  function setRotation(running) {
+    clearInterval(timer);
+    if (running) {
+      timer = setInterval(() => {
+        words[index].hidden = true;
+        index = (index + 1) % words.length;
+        words[index].hidden = false;
+      }, 2400);
+    }
+    const label = running ? "Pauzeer de wisselende titel" : "Laat de titel wisselen";
+    rotation.classList.toggle("paused", !running);
+    rotation.setAttribute("aria-label", label);
+    rotation.title = label;
+  }
+
+  rotation.addEventListener("click", () => setRotation(rotation.classList.contains("paused")));
+  reducedMotion.addEventListener("change", (event) => setRotation(!event.matches));
+  setRotation(!reducedMotion.matches);
+  rotation.hidden = false;
+}

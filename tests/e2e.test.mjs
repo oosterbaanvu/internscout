@@ -333,7 +333,7 @@ test('the sitemap and metadata cover only Dutch public pages and link the offici
   const sitemap = await runtime.request('/sitemap.xml');
   assert.match(sitemap.headers.get('content-type'), /application\/xml/);
   const locations = [...(await sitemap.text()).matchAll(/<loc>(.*?)<\/loc>/g)].map(([, url]) => url);
-  const paths = ['/', '/afstudeeropdracht', '/wie-zijn-wij', '/veelgestelde-vragen', '/ervaringen', '/je-sollicitatiegesprek', '/aanmelden', '/contact', '/privacy'];
+  const paths = ['/', '/afstudeeropdracht', '/wie-zijn-wij', '/ervaringen', '/je-sollicitatiegesprek', '/aanmelden', '/contact', '/privacy'];
   assert.deepEqual(locations.sort(), paths.map(path => site + path).sort());
   const titles = new Set();
   const descriptions = new Set();
@@ -352,7 +352,7 @@ test('the sitemap and metadata cover only Dutch public pages and link the offici
       assert.deepEqual(org.sameAs, [trustpilot]);
       assert.equal(graph.find(item => item['@type'] === 'Service').provider['@id'], org['@id']);
     }
-    if (path === '/veelgestelde-vragen') assert.match(html, /Wat kost stagebemiddeling[\s\S]*€10[\s\S]*€50/);
+    assert.doesNotMatch(html, /veelgestelde-vragen|Veelgestelde vragen|op-de-fiets\.webp/);
     if (path === '/afstudeeropdracht') assert.match(html, /In de toekomst willen we je daar ook bij helpen/);
     if (path === '/wie-zijn-wij') assert.match(html, /studievereniging/);
   }
@@ -361,10 +361,10 @@ test('the sitemap and metadata cover only Dutch public pages and link the offici
   const redirect = await runtime.request('/wie-zijn-wij/?utm_source=chatgpt.com');
   assert.equal(redirect.status, 308);
   assert.equal(redirect.headers.get('location'), '/wie-zijn-wij?utm_source=chatgpt.com');
-  for (const path of ['/niet-bestaand', '/opdracht/abc', '/beheer']) {
+  for (const path of ['/niet-bestaand', '/veelgestelde-vragen', '/veelgestelde-vragen/', '/op-de-fiets.webp', '/opdracht/abc', '/beheer']) {
     assert.doesNotMatch(await expectStatus(await runtime.request(path), 404), /rel="canonical"|application\/ld\+json/);
   }
-  for (const path of ['/favicon.svg', '/internscout.svg', '/site.js', '/op-de-fiets.webp']) {
+  for (const path of ['/favicon.svg', '/internscout.svg', '/site.js', '/roeterseiland.avif', '/roeterseiland-klein.avif', '/roeterseiland.webp']) {
     const asset = await runtime.request(path);
     assert.equal(asset.status, 200);
     assert.ok((await asset.arrayBuffer()).byteLength);
@@ -602,7 +602,10 @@ test('authenticated intake-to-agreement workflow, safe follow-up, and capped bil
   const home = await expectStatus(await runtime.request('/'), 200);
   assert.ok(!home.includes(email) && !home.includes(stored.name) && !home.includes(stored.cv_key));
   assert.deepEqual([...home.matchAll(/<dt>(€\d+)<\/dt>/g)].map(([, price]) => price), ['€0', '€10', '€50']);
-  assert.match(home, /href="\/veelgestelde-vragen">Veelgestelde vragen/);
+  const headline = home.match(/<h1[^>]*>(.*?)<\/h1>/s)[1];
+  assert.deepEqual([...headline.matchAll(/>([a-z]+)\.<\/span>/g)].map(([, word]) => word), ['stage', 'internship', 'afstudeeronderzoek']);
+  assert.match(home, /class="hero-rotation" aria-controls="hoofdkop"/);
+  assert.match(home, /src="\/roeterseiland\.webp"/);
   assert.doesNotMatch(home, /komt daar €35 bij|Persoonlijke stagezoekdienst/);
   const asset = await runtime.request('/site.css');
   assert.match(asset.headers.get('content-type') ?? '', /text\/css/);

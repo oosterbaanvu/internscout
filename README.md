@@ -86,7 +86,7 @@ Laat naam en bedrijfsnaam weg voor een anonieme case. Voeg optionele velden `stu
 
 ## Links voor reviews
 
-De link naar het [Nederlandse Trustpilot-profiel](https://nl.trustpilot.com/review/intern-scout.nl) staat in `wrangler.jsonc` onder `TRUSTPILOT_REVIEW_URL`. De site toont die link op de ervaringenpagina, bij veelgestelde vragen en in de voettekst. Er wordt geen widget van derden geladen. Voor Google kun je `GOOGLE_REVIEW_URL` instellen op de reviewlink uit het Google Bedrijfsprofiel.
+De link naar het [Nederlandse Trustpilot-profiel](https://nl.trustpilot.com/review/intern-scout.nl) staat in `wrangler.jsonc` onder `TRUSTPILOT_REVIEW_URL`. De site toont die link op de ervaringenpagina en in de voettekst. Er wordt geen widget van derden geladen. Voor Google kun je `GOOGLE_REVIEW_URL` instellen op de reviewlink uit het Google Bedrijfsprofiel.
 
 ## Zoekmachines
 
@@ -107,3 +107,7 @@ WHERE day >= date('now', '-29 days')
 GROUP BY source, page
 ORDER BY bezoeken DESC;
 ```
+
+## Foto en woordmerk
+
+De [foto van het Roeterseiland in Amsterdam](https://unsplash.com/photos/mKhhuEHrXnQ) is gemaakt door Liam McGarry en op 12 oktober 2020 gepubliceerd onder de [Unsplash-licentie](https://unsplash.com/license). De homepage serveert de foto lokaal in twee formaten. Het woordmerk bevat de lettercontouren van [Newsreader](https://github.com/productiontype/Newsreader) van Production Type, beschikbaar onder de SIL Open Font License 1.1.
